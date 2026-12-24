@@ -1,0 +1,11 @@
+{
+  "name": "cielo-ano-nuevo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fuegos artificiales interactivos para TikTok Live: página, conector y filtro en un solo paquete",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "license": "AGPL-3.0-only",
+  "dependencies": { "tiktok-live-connector": "2.6.0", "ws": "^8.18.0" }
+}

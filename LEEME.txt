@@ -1,0 +1,29 @@
+EL CIELO DE AÑO NUEVO
+Página, conector con TikTok y filtro de mensajes en un solo programa.
+
+INSTALAR GRATIS EN RENDER (una sola vez)
+1. Crea un repositorio en GitHub y sube todos los archivos de esta carpeta, respetando la carpeta "public".
+2. En render.com crea un "Web Service" gratuito desde ese repositorio.
+   El archivo render.yaml ya trae la configuración (también puedes usar "Blueprint").
+3. Escribe la variable PIN con una clave tuya, para que nadie más use tu página.
+   Nunca pongas el PIN dentro de los archivos.
+4. Render te da el enlace, terminado en onrender.com.
+
+El plan gratuito se duerme tras 15 minutos sin uso y tarda cerca de un minuto en despertar.
+Abre tu enlace unos minutos antes del live. Mientras la página esté conectada, no se duerme.
+
+USAR
+1. Abre tu enlace en el celular, escribe tu usuario y tu PIN, y toca "Conectar y empezar".
+2. Inicia el live en TikTok compartiendo la pantalla y vuelve a la página.
+   Se conecta sola cuando detecta que estás en vivo.
+
+ÓRDENES: comenta desde tu propia cuenta
+  !ciudad tarija    cambia la ciudad
+  !gratis           lanza un show para todos
+  !final            lanza el gran final
+  !voz              apaga o enciende la voz
+
+LICENCIA
+Usa tiktok-live-connector 2.6.0 (AGPL-3.0). Si ofreces esta página a otras personas,
+esa licencia pide compartir también el código fuente.
+No es un producto oficial de TikTok.
