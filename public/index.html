@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060818"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icono-192.png"><link rel="apple-touch-icon" href="/icono-180.png"><meta name="apple-mobile-web-app-title" content="Cielo 2027">
 <title>El cielo de Año Nuevo</title>
 <meta name="claude:search" content="Fuegos artificiales interactivos y verticales para transmisiones en vivo de Año Nuevo. Cada comentario estalla en el cielo con el nombre de la persona y su deseo, los likes encienden un show gratis y los regalos lanzan espectáculos grandes. El fondo cambia entre nueve ciudades de Bolivia que elige el público, con cuenta regresiva a la medianoche. Se conecta solo al live, reconoce comentarios, likes, regalos y seguidores, y decide qué mostrar. Incluye una demostración con público simulado y controles manuales.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Righteous&display=swap">
@@ -21,7 +22,9 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;user-selec
 #barra input::placeholder{color:#aab3e6;opacity:1}
 #barra button{padding:4px 2px;white-space:nowrap;font-size:15px}#barra .hot,#panel .hot{background:var(--oro);color:var(--ink)}
 #barra #cajon{display:none;grid-template-columns:1fr 1fr}#barra #cajon.on{display:grid}
-.limpia #barra{display:none}
+.limpia #barra,.limpia #panel{display:none}#borde{position:absolute;top:0;width:0;height:env(safe-area-inset-top);visibility:hidden}
+@media(orientation:portrait){.limpia #stage{width:100%;aspect-ratio:auto}}
+html,body{overscroll-behavior:none;height:100dvh}#instalar[hidden],#pista[hidden]{display:none}
 #panel{flex:0 0 300px;background:#121a49;padding:18px 16px;overflow-y:auto}
 #panel h1{font:400 28px/1.05 Righteous,Nunito,sans-serif;margin:0 0 8px;color:var(--oro)}
 #panel h2{font-size:16px;font-weight:900;margin:18px 0 8px;color:var(--oro)}
@@ -43,7 +46,7 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;user-selec
 }
 </style></head><body>
 <div id="app">
- <div id="stage"><canvas id="c" role="img" aria-label="Cielo nocturno con fuegos artificiales sobre una ciudad de Bolivia"></canvas>
+ <div id="stage"><i id="borde"></i><canvas id="c" role="img" aria-label="Cielo nocturno con fuegos artificiales sobre una ciudad de Bolivia"></canvas>
   <div id="barra" role="group" aria-label="Controles en vivo">
    <div id="cajon"></div>
    <div><input id="quien" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Nombre" aria-label="Nombre del espectador"><input id="deseo" maxlength="60" autocomplete="off" placeholder="Ciudad o deseo" aria-label="Ciudad o deseo"></div>
@@ -56,6 +59,7 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;user-selec
    <label for="pin" id="pinCaja" hidden>PIN de tu página<input id="pin" type="password" maxlength="40"></label>
    <p id="aviso" role="status"></p>
    <button class="hot" type="submit">Conectar y empezar</button><button type="button" id="demo">Ver demostración</button>
+   <button type="button" id="instalar" hidden>Instalar en este celular</button><p id="pista" hidden></p>
   </form></div></div>
  <aside id="panel" aria-label="Ajustes">
   <button id="cerrar" class="hot">Ocultar ajustes</button>
@@ -322,7 +326,7 @@ function dibujar(){
  g.globalCompositeOperation='source-over';g.globalAlpha=1;for(const n of nom)medallon(n);g.restore();hud();
 }
 function hud(){
- const y=Math.max(34,H*.045),q=MEDIA-Date.now(),z=v=>String(v).padStart(2,'0');
+ const y=Math.max(34,H*.045)+ARR,q=MEDIA-Date.now(),z=v=>String(v).padStart(2,'0');
  if(q>0){const s=q/1000|0,D=s/86400|0;txt('Para el 2027 faltan',24,y,18,ORO,'left');const h=z(s/3600%24|0)+':'+z(s/60%60|0)+':'+z(s%60);txt(D?D+(D===1?' día ':' días ')+h:h,24,y+30,36,'#fff','left',330,TIT)}else{txt('¡Feliz',24,y+2,26,ORO,'left',0,TIT);txt('2027!',24,y+34,44,'#fff','left',0,TIT)}
  // mecha: los likes encienden un show para todos
  const m=metaLikes(),k=lim(likes/m,0,1),my=y+66,mw=396;rr(24,my-10,mw,20,10,'rgba(11,16,48,.8)');rr(27,my-7,Math.max(14,(mw-6)*k),14,7,'#ff7a3d');g.globalCompositeOperation='lighter';g.drawImage(glow('#ffd36b'),24+mw*k-22,my-22,44,44);g.globalCompositeOperation='source-over';txt(likes.toLocaleString('es-BO')+' de '+m.toLocaleString('es-BO')+' likes para el show gratis',W/2-48,my+1,15,'#fff','center',mw-30);
@@ -333,9 +337,10 @@ function hud(){
  const yp=(document.body.classList.contains('limpia')?H-54:yBar-24);rr(56,yp-18,W-112,36,18,'#e23350');txt(['Comenta tu deseo para el 2027','Comenta tu ciudad y saluda','Los likes encienden un show gratis','Tu nombre estalla en el cielo'][(reloj/4|0)%4],W/2,yp+1,20,'#fff','center',W-140,TXT,null);
  if(cartel){const a=lim(cartel.t*5,0,1)*lim((cartel.d-cartel.t)*3,0,1);g.globalAlpha=a;txt(cartel.a,W/2-40,B0*.215,46,cartel.c,'center',400,TIT,NOCHE,.24);txt(cartel.b,W/2-40,B0*.215+36,24,'#fff','center',380);g.globalAlpha=1}
  if(combo){const z=1+Math.max(0,.3-combo.t)*.8;txt(combo.u+': '+combo.g+' × '+combo.n,W/2-40,B0*.215+64,24*z,'#ffe08a','center',400)}
- const vivo=modo==='vivo'&&conE==='vivo';if($('auto').value!=='0')txt('Demostración: público simulado',W-14,16,14,ORO,'right');else if(modo==='vivo')txt(vivo?(viendo?viendo.toLocaleString('es-BO')+(viendo===1?' persona viendo':' personas viendo'):marcas.length||performance.now()-vivoDesde<40000?'Conectado':'Conectado, pero TikTok no manda avisos'):'Reconectando',W-14,16,14,vivo?'#8ff0b0':ORO,'right');
+ const vivo=modo==='vivo'&&conE==='vivo';if($('auto').value!=='0')txt('Demostración: público simulado',W-14,16+ARR,14,ORO,'right');else if(modo==='vivo')txt(vivo?(viendo?viendo.toLocaleString('es-BO')+(viendo===1?' persona viendo':' personas viendo'):marcas.length||performance.now()-vivoDesde<40000?'Conectado':'Conectado, pero TikTok no manda avisos'):'Reconectando',W-14,16+ARR,14,vivo?'#8ff0b0':ORO,'right');
 }
-function medir(){const b=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!b.width)return;const h=b.height/b.width*W;S=b.width*d/W;cv.width=b.width*d;cv.height=b.height*d;yBar=h-(98+14)/b.width*W;const base=document.body.classList.contains('limpia')?h*.84:yBar-104;if(Math.abs(h-H)>1||Math.abs(base-B0)>1||!fondo){H=h;B0=base;previo=null;fondo=pintar(act)}}
+let ARR=0; // espacio de la cámara frontal
+function medir(){const b=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!b.width)return;ARR=Math.min(80,$('borde').offsetHeight/b.width*W);const h=b.height/b.width*W;S=b.width*d/W;cv.width=b.width*d;cv.height=b.height*d;yBar=h-(98+14)/b.width*W;const base=document.body.classList.contains('limpia')?h*.84:yBar-104;if(Math.abs(h-H)>1||Math.abs(base-B0)>1||!fondo){H=h;B0=base;previo=null;fondo=pintar(act)}}
 
 /* ---------- Conexión: habla con el conector de este mismo paquete ---------- */
 let vivoDesde=0,ws=null,cuenta='',conE='',golpes=0,espWs=null,diario=[];
@@ -369,9 +374,17 @@ let abierta=false,rapida=false;function llega(m){if(m.k==='estado'&&m.e!=='pin'&
 function limpiarTodo(){ritmoL=[];afinada=false;inicioL=reloj;cola=[];colaS=[];nom=[];coh=[];prog=[];part=[];dichos=[];gente.clear();sig={};likes=0;metaN=300;hito=0;viendo=0;cartel=combo=null;marcas=[];diario=[];ocupado=callado=0;sucioD=true}
 function empezar(vivo){modo=vivo?'vivo':'demo';$('auto').value=vivo?'0':'2';limpiarTodo();if(vivo){golpes=0;abierta=false;conectar()}else{parar();conE='';$('conTxt').textContent='Demostración, sin conectar';$('entrada').hidden=true}}
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();cuenta=limpiaCuenta($('cuenta').value);if(!/^[a-z0-9._]{2,30}$/.test(cuenta)){$('aviso').textContent='Escribe tu usuario de TikTok, sin espacios.';return}
- guardar('cuenta',cuenta);$('aviso').textContent='Buscando el live';prende();empezar(true)};
-$('demo').onclick=()=>{prende();empezar(false)};$('cambiar').onclick=()=>{document.body.classList.remove('limpia');medir();$('panel').classList.remove('on');$('entrada').hidden=false};
+ guardar('cuenta',cuenta);$('aviso').textContent='Buscando el live';completa();prende();empezar(true)};
+$('demo').onclick=()=>{completa();prende();empezar(false)};$('cambiar').onclick=()=>{document.body.classList.remove('limpia');medir();$('panel').classList.remove('on');$('entrada').hidden=false};
 $('cuenta').value=leer('cuenta')||'';
+// pantalla completa: sin las barras del navegador
+const tactil=matchMedia('(pointer:coarse)').matches,comoApp=()=>matchMedia('(display-mode:fullscreen)').matches||matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+function completa(){document.activeElement?.blur?.();if(!tactil||document.fullscreenElement||comoApp())return;try{document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{})}catch{}}
+cv.addEventListener('click',()=>{if(document.body.classList.contains('limpia'))completa()}); // si al volver de TikTok reaparecen las barras, un toque las quita
+document.addEventListener('fullscreenchange',()=>setTimeout(medir,60));
+let instala=null;const verPista=()=>{const f=tactil&&!comoApp();$('instalar').hidden=!f||!instala;$('pista').hidden=!f||!!instala;$('pista').textContent=/iPhone|iPad/.test(navigator.userAgent)?'Para verla a pantalla completa: Compartir, luego Agregar a inicio, y ábrela desde ese ícono.':'Para que abra siempre a pantalla completa: menú del navegador, Agregar a pantalla principal.'};verPista();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instala=e;verPista()});addEventListener('appinstalled',()=>{instala=null;$('instalar').hidden=true;$('pista').hidden=false;$('pista').textContent='Listo. Ábrela desde su ícono.'});
+$('instalar').onclick=()=>{const e=instala;instala=null;e?.prompt();verPista()};
 // un solo toque deja encendidos el sonido y la voz
 function prende(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}if(mudo){mudo=false;$('sonido').textContent='Silenciar';$('sonido').setAttribute('aria-pressed',true)}if(!vozOn&&V)cambiaVoz()}
 setInterval(()=>{if(ws?.readyState===1)ws.send('{"k":"sigo"}')},240000); // los alojamientos gratuitos se duermen sin actividad
@@ -388,7 +401,7 @@ SHOWS.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.n
  const l=document.createElement('label'),n=document.createElement('input');n.id='r'+i;n.type='number';n.min=1;n.max=100000;n.inputMode='numeric';l.htmlFor=n.id;l.textContent=s.n+', desde';n.value=s.m;n.onchange=()=>{s.m=Math.max(1,n.value|0);n.value=s.m;guardar('monedas'+i,s.m)};$('nombresR').append(l,n)});
 $('ciudad').innerHTML=CIU.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');$('ciudad').onchange=()=>irA(+$('ciudad').value);
 $('abrir').onclick=()=>{cajon(false);$('panel').classList.add('on')};$('cerrar').onclick=()=>$('panel').classList.remove('on');
-$('limpia').onclick=()=>{document.body.classList.add('limpia');$('panel').classList.remove('on');medir()};let toque=0;cv.addEventListener('pointerdown',()=>{const n=performance.now();if(n-toque<380&&document.body.classList.contains('limpia')){document.body.classList.remove('limpia');medir()}toque=n});
+$('limpia').onclick=()=>{completa();document.body.classList.add('limpia');$('panel').classList.remove('on');medir()};let toque=0;cv.addEventListener('pointerdown',()=>{const n=performance.now();if(n-toque<380&&document.body.classList.contains('limpia')){document.body.classList.remove('limpia');medir()}toque=n});
 $('final').onclick=()=>{$('panel').classList.remove('on');medianoche();festejo=false};
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 $('sonido').onclick=()=>{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();mudo=!mudo;$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo)};

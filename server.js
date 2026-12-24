@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { Sala } from './sala.js';
 
 const FOTOS = /(^|\.)(tiktokcdn(-[a-z]+)?\.com|ibyteimg\.com|byteimg\.com|muscdn\.com)$/i;
+const SUELTOS = { '/manifest.webmanifest': 'application/manifest+json', '/icono-180.png': 'image/png', '/icono-192.png': 'image/png', '/icono-512.png': 'image/png' };
 const igual = (a, b) => { const h = x => createHash('sha256').update(String(x)).digest(); return timingSafeEqual(h(a), h(b)); };
 export const usuarioLimpio = s => { const m = String(s || '').trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i, '').replace(/^@/, '').split(/[/?]/)[0].toLowerCase(); return /^[a-z0-9._]{2,30}$/.test(m) ? m : ''; };
 
@@ -16,10 +17,12 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
   const http = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/salud') { r.end('ok'); return; }
-    if (u.pathname === '/diagnostico') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify({ version: 5, salas: [...salas.values()].map(s => s.resumen()), anteriores: pasadas }, null, 1)); return; }
+    if (u.pathname === '/diagnostico') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify({ version: 6, salas: [...salas.values()].map(s => s.resumen()), anteriores: pasadas }, null, 1)); return; }
     if (u.pathname === '/sigo') { r.writeHead(204); r.end(); return; }
     if (u.pathname === '/flujo' && q.method === 'POST') return flujo(q, r);
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);
+    const suelto = SUELTOS[u.pathname];
+    if (suelto) { r.writeHead(200, { 'content-type': suelto, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' }); r.end(await readFile(new URL('./public' + u.pathname, import.meta.url))); return; }
     if (u.pathname !== '/' && u.pathname !== '/index.html') { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
     r.end(await html);
