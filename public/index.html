@@ -329,12 +329,12 @@ function hud(){
  const yp=(document.body.classList.contains('limpia')?H-54:yBar-24);rr(56,yp-18,W-112,36,18,'#e23350');txt(['Comenta tu deseo para el 2027','Comenta tu ciudad y saluda','Los likes encienden un show gratis','Tu nombre estalla en el cielo'][(reloj/4|0)%4],W/2,yp+1,20,'#fff','center',W-140,TXT,null);
  if(cartel){const a=lim(cartel.t*5,0,1)*lim((cartel.d-cartel.t)*3,0,1);g.globalAlpha=a;txt(cartel.a,W/2-40,B0*.215,46,cartel.c,'center',400,TIT,NOCHE,.24);txt(cartel.b,W/2-40,B0*.215+36,24,'#fff','center',380);g.globalAlpha=1}
  if(combo){const z=1+Math.max(0,.3-combo.t)*.8;txt(combo.u+': '+combo.g+' × '+combo.n,W/2-40,B0*.215+64,24*z,'#ffe08a','center',400)}
- const vivo=modo==='vivo'&&conE==='vivo';if($('auto').value!=='0')txt('Demostración: público simulado',W-14,16,14,ORO,'right');else if(modo==='vivo')txt(vivo?(viendo?viendo.toLocaleString('es-BO')+(viendo===1?' persona viendo':' personas viendo'):''):'Reconectando',W-14,16,14,vivo?'#8ff0b0':ORO,'right');
+ const vivo=modo==='vivo'&&conE==='vivo';if($('auto').value!=='0')txt('Demostración: público simulado',W-14,16,14,ORO,'right');else if(modo==='vivo')txt(vivo?(viendo?viendo.toLocaleString('es-BO')+(viendo===1?' persona viendo':' personas viendo'):marcas.length||performance.now()-vivoDesde<40000?'Conectado':'Conectado, pero TikTok no manda avisos'):'Reconectando',W-14,16,14,vivo?'#8ff0b0':ORO,'right');
 }
 function medir(){const b=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!b.width)return;const h=b.height/b.width*W;S=b.width*d/W;cv.width=b.width*d;cv.height=b.height*d;yBar=h-(98+14)/b.width*W;const base=document.body.classList.contains('limpia')?h*.84:yBar-104;if(Math.abs(h-H)>1||Math.abs(base-B0)>1||!fondo){H=h;B0=base;previo=null;fondo=pintar(act)}}
 
 /* ---------- Conexión: habla con el conector de este mismo paquete ---------- */
-let ws=null,cuenta='',conE='',golpes=0,espWs=null,diario=[];
+let vivoDesde=0,ws=null,cuenta='',conE='',golpes=0,espWs=null,diario=[];
 const limpiaCuenta=s=>s.trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i,'').replace(/^@/,'').split(/[/?]/)[0].toLowerCase();
 function apunta(t,id){diario.unshift({t,id});diario.length=Math.min(diario.length,30);sucioD=true}let sucioD=true;
 function verDiario(){const m=performance.now()-60000;while(marcas.length&&marcas[0]<m)marcas.shift();$('ritmo').textContent=marcas.length+' avisos en el último minuto, '+cola.length+' en espera, '+colaS.length+(colaS.length===1?' regalo':' regalos')+' por mostrar';
@@ -342,7 +342,7 @@ function verDiario(){const m=performance.now()-60000;while(marcas.length&&marcas
 function vetar(id){vetados.add(id);guardar('vetados',[...vetados].join(' '));const n=gente.get(id)?.n;cola=cola.filter(c=>c.id!==id);colaS=colaS.filter(c=>c.id!==id);nom=nom.filter(x=>x.u!==n);diario=diario.filter(d=>d.id!==id);dichos=[];sucioD=true}
 setInterval(verDiario,1000);
 function estado(m){
- conE=m.e;$('conTxt').textContent=m.t;$('aviso').textContent=m.t;apunta(m.t);
+ conE=m.e;$('conTxt').textContent=$('aviso').textContent=m.t+(m.d?' Causa: '+m.d.slice(0,160):'');if(m.e==='vivo')vivoDesde=performance.now();apunta(m.t);
  if(m.e==='pin'){$('pinCaja').hidden=false;$('entrada').hidden=false;$('pin').focus();parar();return}
  if(m.e==='error'){$('entrada').hidden=false;parar();return}
  if(m.e==='vivo'){golpes=rapida?0:2;$('entrada').hidden=true;$('panel').classList.remove('on');document.body.classList.add('limpia');medir()}

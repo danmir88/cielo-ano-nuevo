@@ -10,14 +10,17 @@ const TEXTO = {
 
 export class Sala {
   constructor(usuario, crear, { esperaOffline = 30000, base = 2000 } = {}) {
-    Object.assign(this, { usuario, crear, esperaOffline, base, clientes: new Set(), estado: 'buscando', fallos: 0, con: null, reloj: null, viva: true, ultimo: Date.now() });
+    Object.assign(this, { usuario, crear, esperaOffline, base, clientes: new Set(), estado: 'buscando', fallos: 0, con: null, reloj: null, viva: true, ultimo: Date.now(), nace: Date.now(), cuenta: {}, detalle: '', pasos: [] });
     this.trad = new Traductor(m => this.enviar(m));
     this.pulso = setInterval(() => { this.trad.revisar(); this.vigilar(); }, 2000); this.pulso.unref?.();
     this.conectar();
   }
   enviar(m) { const s = JSON.stringify(m); for (const c of this.clientes) if (c.readyState === 1) c.send(s); }
-  poner(e) { this.estado = e; this.enviar(this.aviso()); }
-  aviso() { return { k: 'estado', e: this.estado, t: TEXTO[this.estado].replace('…', '') }; }
+  anotar(t) { this.pasos.push(`${new Date().toISOString().slice(11, 19)} ${t}`); if (this.pasos.length > 14) this.pasos.shift(); }
+  poner(e) { if (e !== this.estado || this.pasos.length === 0) this.anotar(e); this.estado = e; this.enviar(this.aviso()); }
+  aviso() { return { k: 'estado', e: this.estado, t: TEXTO[this.estado].replace('…', ''), d: this.detalle }; }
+  // Resumen sin nombres ni comentarios, para saber qué falla.
+  resumen() { return { estado: this.estado, fallos: this.fallos, pantallas: this.clientes.size, segundos_sin_datos: Math.round((Date.now() - this.ultimo) / 1000), avisos: this.cuenta, causa: this.detalle, pasos: this.pasos }; }
   vigilar() { // una conexión muda durante 90 segundos se da por muerta
     if (this.estado === 'vivo' && Date.now() - this.ultimo > 90000) { this.ultimo = Date.now(); this.caida('cortado'); }
   }
@@ -26,13 +29,17 @@ export class Sala {
     if (this.estado !== 'esperando' && this.estado !== 'terminado') this.poner('buscando');
     const con = this.con = this.crear(this.usuario);
     const mia = f => (...a) => { if (this.con === con && this.viva) f(...a); };
-    for (const [ev, tipo] of Object.entries(EVENTOS)) con.on(ev, mia(d => { this.ultimo = Date.now(); try { this.trad.mensaje(tipo, d); } catch (x) { console.error('mensaje', ev, x.message); } }));
-    con.on('rawData', mia(() => { this.ultimo = Date.now(); }));
-    con.on('error', () => {});
+    for (const [ev, tipo] of Object.entries(EVENTOS)) con.on(ev, mia(d => { this.ultimo = Date.now(); this.cuenta[ev] = (this.cuenta[ev] || 0) + 1; try { this.trad.mensaje(tipo, d); } catch (x) { console.error('mensaje', ev, x.message); } }));
+    con.on('rawData', mia(() => { this.ultimo = Date.now(); this.cuenta.crudo = (this.cuenta.crudo || 0) + 1; }));
+    con.on('error', mia(x => { const y = x?.exception || x; this.anotar('aviso: ' + this.limpio(y)); }));
     con.on('streamEnd', mia(() => this.caida('terminado')));
     con.on('disconnected', mia(() => this.caida('cortado')));
-    try { await con.connect(); if (this.con !== con || !this.viva) { con.disconnect?.().catch?.(() => {}); return; } this.fallos = 0; this.ultimo = Date.now(); this.poner('vivo'); }
+    try { await con.connect(); if (this.con !== con || !this.viva) { con.disconnect?.().catch?.(() => {}); return; } this.fallos = 0; this.detalle = ''; this.ultimo = Date.now(); this.poner('vivo'); }
     catch (x) { mia(() => this.caida(Sala.causa(x), x))(); }
+  }
+  limpio(x) { // texto corto del error, sin el usuario ni direcciones ni claves
+    const partes = []; for (let y = x, i = 0; y && i < 4; i++) { partes.push(`${y.name && y.name !== 'Error' ? y.name + ': ' : ''}${y.message || y}`); for (const z of y.requestErrs || y.errors || []) partes.push(z?.message || ''); y = y.cause; }
+    return partes.join(' | ').replaceAll(this.usuario, 'cuenta').replace(/https?:\/\/[^\s"')]+/g, u => { try { return new URL(u).hostname; } catch { return ''; } }).replace(/[A-Za-z0-9_\-]{32,}/g, '').replace(/\s+/g, ' ').trim().slice(0, 420);
   }
   static causa(x) {
     const s = `${x?.name || ''} ${x?.constructor?.name || ''} ${x?.message || ''}`;
@@ -43,7 +50,7 @@ export class Sala {
   }
   caida(e, x) {
     const con = this.con; this.con = null; Promise.resolve(con?.disconnect?.()).catch(() => {});
-    if (x) console.log(this.usuario, e, x.message || x);
+    if (x) { this.detalle = e === 'esperando' ? '' : this.limpio(x); this.anotar(this.limpio(x)); console.log(e, this.limpio(x)); }
     this.poner(e); this.fallos++;
     const s = e === 'esperando' || e === 'terminado' ? this.esperaOffline : e === 'limite' ? 60000 : e === 'usuario' ? 60000 : Math.min(30000, this.base * 2 ** Math.min(4, this.fallos - 1));
     clearTimeout(this.reloj); this.reloj = setTimeout(() => this.conectar(), s);

@@ -11,10 +11,12 @@ const igual = (a, b) => { const h = x => createHash('sha256').update(String(x)).
 export const usuarioLimpio = s => { const m = String(s || '').trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i, '').replace(/^@/, '').split(/[/?]/)[0].toLowerCase(); return /^[a-z0-9._]{2,30}$/.test(m) ? m : ''; };
 
 export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 3, gracia = 60000, sala = {} }) {
+  const pasadas = []; // resúmenes de las últimas conexiones cerradas
   const salas = new Map(), intentos = new Map(), html = readFile(new URL('./public/index.html', import.meta.url));
   const http = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/salud') { r.end('ok'); return; }
+    if (u.pathname === '/diagnostico') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify({ version: 3, salas: [...salas.values()].map(s => s.resumen()), anteriores: pasadas }, null, 1)); return; }
     if (u.pathname === '/sigo') { r.writeHead(204); r.end(); return; }
     if (u.pathname === '/flujo' && q.method === 'POST') return flujo(q, r);
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);
@@ -44,7 +46,7 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
     if (!s) { if (salas.size >= maxSalas) return error('Ya hay demasiadas cuentas conectadas a la vez.'); s = new Sala(u, crear, sala); salas.set(u, s); }
     clearTimeout(s.fin); s.clientes.add(c); c.send(JSON.stringify(s.aviso())); return s;
   }
-  function salir(s, c) { if (!s) return; s.clientes.delete(c); if (!s.clientes.size) { clearTimeout(s.fin); s.fin = setTimeout(() => { s.cerrar(); salas.delete(s.usuario); }, gracia); } }
+  function salir(s, c) { if (!s) return; s.clientes.delete(c); if (!s.clientes.size) { clearTimeout(s.fin); s.fin = setTimeout(() => { pasadas.unshift(s.resumen()); pasadas.length = Math.min(pasadas.length, 3); s.cerrar(); salas.delete(s.usuario); }, gracia); } }
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048 });
   wss.on('connection', (c, q) => {
