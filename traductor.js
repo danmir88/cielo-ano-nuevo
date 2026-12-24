@@ -11,7 +11,7 @@ export function persona(u) {
 }
 
 export class Traductor {
-  constructor(emitir) { this.perdidos = 0; this.enviados = 0; this.emitir = m => { this.enviados++; emitir(m); }; this.vistos = new Set(); this.rachas = new Map(); this.cerradas = new Set(); }
+  constructor(emitir) { this.likes = { inicio: null, total: 0, suma: 0, dados: 0 }; this.perdidos = 0; this.enviados = 0; this.emitir = m => { this.enviados++; emitir(m); }; this.vistos = new Set(); this.rachas = new Map(); this.cerradas = new Set(); }
 
   repetido(d) { // TikTok puede reenviar un mensaje al reconectar
     const id = d?.common?.msgId; if (!id || id === '0') return false;
@@ -25,9 +25,17 @@ export class Traductor {
     if (tipo === 'viendo') { const n = Number(d.total ?? d.viewerCount); if (Number.isFinite(n)) this.emitir({ k: 'viendo', n }); return; }
     const u = persona(d.user); if (!u) { this.perdidos++; return; }
     if (tipo === 'comentario') { const t = String(d.content || d.comment || '').trim(); if (t) this.emitir({ k: tipo, u, t: t.slice(0, 160) }); return; }
-    if (tipo === 'like') { const n = Math.max(1, Number(d.count ?? d.likeCount) || 1); this.emitir({ k: tipo, u, n, total: Number(d.total ?? d.totalLikeCount) || 0 }); return; }
+    if (tipo === 'like') { const n = this.likesNuevos(Math.max(1, Number(d.count ?? d.likeCount) || 1), Number(d.total ?? d.totalLikeCount) || 0); if (n) this.emitir({ k: tipo, u, n }); return; }
     if (tipo === 'regalo') return this.regalo(d, u);
     this.emitir({ k: tipo, u });
+  }
+
+  // Solo cuentan los likes dados desde que se conectó, y nunca más de lo que subió el total oficial del live.
+  likesNuevos(n, total) {
+    const l = this.likes; l.suma += n; if (!total) { l.dados += n; return n; }
+    if (l.inicio === null) l.inicio = Math.max(0, total - n);
+    l.total = Math.max(l.total, total);
+    const nuevos = Math.max(0, Math.min(l.suma, l.total - l.inicio) - l.dados); l.dados += nuevos; return nuevos;
   }
 
   // Los regalos en racha llegan muchas veces con el contador subiendo: solo se cobra el último.

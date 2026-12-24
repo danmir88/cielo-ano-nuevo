@@ -121,6 +121,9 @@ let viendo=0,maxVistos=0,metaN=300,hito=0,saludo=0,ocupado=0,colaS=[],marcas=[],
 const gente=new Map,vetados=new Set((leer('vetados')||'').split(' ').filter(Boolean)),HITOS=[10,25,50,100,250,500,1000,2500,5000,10000];
 const RELLENO=/^(yo+|me+|mi|a mi|hola+|holi+|buenas( noches| tardes)?|ok|si+|no+|jaja[ja]*|xd|f|hi+|hello|saludos?|saludame|un saludo|aqui|presente|like|ya|uno|1)$/;
 const quien2=u=>{let p=gente.get(u.id);if(!p){p={veces:0,likes:0,ult:-99};gente.set(u.id,p);if(gente.size>5000)gente.delete(gente.keys().next().value)}p.n=nombreLimpio(u);p.f=u.f||[];return p};
+const MARCAS=[100,500,1000,2500,5000,10000,25000,50000];
+let ritmoL=[],afinada=false,inicioL=0;const porSegundo=()=>{while(ritmoL.length&&reloj-ritmoL[0][0]>45)ritmoL.shift();return ritmoL.reduce((a,x)=>a+x[1],0)/Math.max(10,Math.min(45,reloj-(ritmoL[0]?.[0]??reloj)))};
+const redonda=n=>{const e=10**Math.max(2,Math.floor(Math.log10(n))-1);return Math.ceil(n/e)*e}; // meta fácil de leer: 1.200, 15.000
 const metaLikes=()=>+$('meta').value||metaN;
 function recibir(m){
  if(m.k==='estado')return estado(m);
@@ -136,7 +139,7 @@ function recibir(m){
   const c={id,u:p.n,t,ci,foto:p.f,nuevo:!p.veces};p.veces++;p.ult=ahora;
   if(c.nuevo){const i=cola.findIndex(x=>!x.nuevo&&!x.k);i<0?cola.push(c):cola.splice(i,0,c)}else if(cola.length<50)cola.push(c);
   if(cola.length>120)cola.length=120;return}
- if(m.k==='like'){sumaLikes(m.n);const a=p.likes/100|0;p.likes+=m.n;if((p.likes/100|0)>a){const n=(p.likes/100|0)*100;especial(id,p,n+' likes','corazon','likes');apunta(p.n+' llegó a '+n+' likes',id)}return}
+ if(m.k==='like'){sumaLikes(m.n);const a=p.likes;p.likes+=m.n;const n=MARCAS.findLast(x=>p.likes>=x&&a<x);if(n){especial(id,p,n.toLocaleString('es-BO')+' likes','corazon','likes');apunta(p.n+' llegó a '+n.toLocaleString('es-BO')+' likes',id)}return}
  if(m.k==='sigue'){if(p.sigue)return;p.sigue=1;apunta(p.n+' siguió la cuenta',id);especial(id,p,'ya es parte de este cielo','estrella','sigue');return}
  if(m.k==='comparte'){if(p.comp&&ahora-p.comp<120)return;p.comp=ahora||1;apunta(p.n+' compartió el live',id);especial(id,p,'compartió el live','anillo','comparte');return}
  if(m.k==='entra'){if(!cola.length&&!colaS.length&&nom.length<2&&!grande()&&ahora-saludo>5&&!p.veces&&!p.hola){p.hola=1;saludo=ahora;especial(id,p,'acaba de llegar','esfera','hola')}return}
@@ -147,8 +150,9 @@ function recibir(m){
 }
 function especial(id,p,t,f,k){if(cola.some(c=>c.id===id&&c.k===k))return;const c={id,u:p.n,t,ci:-1,foto:p.f,f,k},i=cola.findIndex(x=>!x.k);i<0?cola.push(c):cola.splice(i,0,c)}
 const nivel=m=>{let n=0;SHOWS.forEach((s,i)=>{if(m>=s.m)n=i});return n};
-function sumaLikes(n){likes+=n;for(let i=0;i<Math.min(5,1+n/6)&&part.length<1300;i++)part.push(chispa(R(30,510),B0,R(-14,14),R(-190,-90),R(.8,1.5),pick(COL),3,-10));
- const m=metaLikes();if(likes>=m){likes%=m;metaN=Math.min(20000,Math.max(300,Math.ceil(Math.max(metaN*1.4,viendo*12)/100)*100));gratis();apunta('Los likes encendieron un show gratis')}}
+function sumaLikes(n){likes+=n;const uR=ritmoL.at(-1);if(uR&&reloj-uR[0]<1)uR[1]+=n;else ritmoL.push([reloj,n]);if(!afinada&&reloj-inicioL>20){afinada=true;metaN=Math.max(metaN,redonda(Math.max(300,porSegundo()*100)))}for(let i=0;i<Math.min(5,1+n/6)&&part.length<1300;i++)part.push(chispa(R(30,510),B0,R(-14,14),R(-190,-90),R(.8,1.5),pick(COL),3,-10));
+ const m=metaLikes();if(likes>=m){likes%=m;metaN=redonda(lim(porSegundo()*100,300,100000)); // un show gratis cada minuto y medio, más o menos
+gratis();apunta('Los likes encendieron un show gratis')}}
 function orden(q){ // el dueño de la cuenta dirige el cielo comentando: !gratis, !final, !ciudad tarija
  const i=CIU.findIndex(c=>c.k.some(k=>q.includes(k)));apunta('Tu orden: '+q);
  if(q.startsWith('ciudad')&&i>=0)irA(i);else if(q.startsWith('gratis'))gratis();else if(q.startsWith('final')){cartel={a:'¡Gran final!',b:'para todos',c:ORO,t:0,d:4.6};granFinal(9)}else if(q.startsWith('voz'))cambiaVoz()}
@@ -362,7 +366,7 @@ function conectar(){
  w.onmessage=ev=>{if(ws!==w)return;let m;try{m=JSON.parse(ev.data)}catch{return}llega(m)};w.onclose=mal;
 }
 let abierta=false,rapida=false;function llega(m){if(m.k==='estado'&&m.e!=='pin'&&m.e!=='error'&&$('pin').value)guardar('pin',$('pin').value);recibir(m)}
-function limpiarTodo(){cola=[];colaS=[];nom=[];coh=[];prog=[];part=[];dichos=[];gente.clear();sig={};likes=0;metaN=300;hito=0;viendo=0;cartel=combo=null;marcas=[];diario=[];ocupado=callado=0;sucioD=true}
+function limpiarTodo(){ritmoL=[];afinada=false;inicioL=reloj;cola=[];colaS=[];nom=[];coh=[];prog=[];part=[];dichos=[];gente.clear();sig={};likes=0;metaN=300;hito=0;viendo=0;cartel=combo=null;marcas=[];diario=[];ocupado=callado=0;sucioD=true}
 function empezar(vivo){modo=vivo?'vivo':'demo';$('auto').value=vivo?'0':'2';limpiarTodo();if(vivo){golpes=0;abierta=false;conectar()}else{parar();conE='';$('conTxt').textContent='Demostración, sin conectar';$('entrada').hidden=true}}
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();cuenta=limpiaCuenta($('cuenta').value);if(!/^[a-z0-9._]{2,30}$/.test(cuenta)){$('aviso').textContent='Escribe tu usuario de TikTok, sin espacios.';return}
  guardar('cuenta',cuenta);$('aviso').textContent='Buscando el live';prende();empezar(true)};

@@ -16,7 +16,7 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
   const http = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/salud') { r.end('ok'); return; }
-    if (u.pathname === '/diagnostico') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify({ version: 4, salas: [...salas.values()].map(s => s.resumen()), anteriores: pasadas }, null, 1)); return; }
+    if (u.pathname === '/diagnostico') { r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify({ version: 5, salas: [...salas.values()].map(s => s.resumen()), anteriores: pasadas }, null, 1)); return; }
     if (u.pathname === '/sigo') { r.writeHead(204); r.end(); return; }
     if (u.pathname === '/flujo' && q.method === 'POST') return flujo(q, r);
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);

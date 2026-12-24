@@ -20,7 +20,7 @@ export class Sala {
   poner(e) { if (e !== this.estado || this.pasos.length === 0) this.anotar(e); this.estado = e; this.enviar(this.aviso()); }
   aviso() { return { k: 'estado', e: this.estado, t: TEXTO[this.estado].replace('…', ''), d: this.detalle }; }
   // Resumen sin nombres ni comentarios, para saber qué falla.
-  resumen() { return { estado: this.estado, fallos: this.fallos, pantallas: this.clientes.size, segundos_sin_datos: Math.round((Date.now() - this.ultimo) / 1000), avisos: this.cuenta, enviados_a_la_pagina: this.trad.enviados, sin_traducir: this.trad.perdidos, causa: this.detalle, pasos: this.pasos }; }
+  resumen() { return { estado: this.estado, fallos: this.fallos, pantallas: this.clientes.size, segundos_sin_datos: Math.round((Date.now() - this.ultimo) / 1000), avisos: this.cuenta, enviados_a_la_pagina: this.trad.enviados, sin_traducir: this.trad.perdidos, likes: { mostrados: this.trad.likes.dados, sumados_por_aviso: this.trad.likes.suma, subida_oficial: this.trad.likes.total - (this.trad.likes.inicio || 0) }, causa: this.detalle, pasos: this.pasos }; }
   vigilar() { // una conexión muda durante 90 segundos se da por muerta
     if (this.estado === 'vivo' && Date.now() - this.ultimo > 90000) { this.ultimo = Date.now(); this.caida('cortado'); }
   }
