@@ -15,6 +15,8 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
   const http = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/salud') { r.end('ok'); return; }
+    if (u.pathname === '/sigo') { r.writeHead(204); r.end(); return; }
+    if (u.pathname === '/flujo' && q.method === 'POST') return flujo(q, r);
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);
     if (u.pathname !== '/' && u.pathname !== '/index.html') { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
@@ -30,23 +32,34 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
       r.writeHead(200, { 'content-type': tipo, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' }); r.end(b);
     } catch { r.writeHead(404); r.end(); }
   }
+  const ipDe = q => String(q.headers['x-forwarded-for'] || q.socket.remoteAddress).split(',')[0];
+  // Une un cliente a su sala. Sirve igual para los dos canales: WebSocket y flujo web.
+  function entrar(m, ip, c) {
+    const error = t => { c.send(JSON.stringify({ k: 'estado', e: 'error', t })); return null; };
+    const x = intentos.get(ip) || { n: 0, t: Date.now() }; if (Date.now() - x.t > 600000) { x.n = 0; x.t = Date.now(); }
+    if (pin && x.n >= 8) return error('Demasiados intentos con el PIN. Espera unos minutos.');
+    if (pin && !igual(m?.pin || '', pin)) { if (m?.pin) { x.n++; intentos.set(ip, x); if (intentos.size > 2000) intentos.delete(intentos.keys().next().value); } c.send(JSON.stringify({ k: 'estado', e: 'pin', t: m?.pin ? 'Ese PIN no es correcto.' : 'Escribe el PIN que pusiste en Render.' })); return null; }
+    const u = usuarioLimpio(fijo || m?.usuario); if (!u) return error('Escribe tu usuario de TikTok, sin espacios.');
+    let s = salas.get(u);
+    if (!s) { if (salas.size >= maxSalas) return error('Ya hay demasiadas cuentas conectadas a la vez.'); s = new Sala(u, crear, sala); salas.set(u, s); }
+    clearTimeout(s.fin); s.clientes.add(c); c.send(JSON.stringify(s.aviso())); return s;
+  }
+  function salir(s, c) { if (!s) return; s.clientes.delete(c); if (!s.clientes.size) { clearTimeout(s.fin); s.fin = setTimeout(() => { s.cerrar(); salas.delete(s.usuario); }, gracia); } }
+
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048 });
   wss.on('connection', (c, q) => {
-    let mia = null; c.viva = true; c.on('pong', () => { c.viva = true; }); c.on('error', () => {});
-    const ip = String(q.headers['x-forwarded-for'] || q.socket.remoteAddress).split(',')[0];
-    const error = t => c.send(JSON.stringify({ k: 'estado', e: 'error', t }));
-    c.on('message', b => {
-      let m; try { m = JSON.parse(b); } catch { return; } if (m?.k !== 'hola' || mia) return;
-      const x = intentos.get(ip) || { n: 0, t: Date.now() }; if (Date.now() - x.t > 600000) { x.n = 0; x.t = Date.now(); }
-      if (pin && x.n >= 8) return error('Demasiados intentos con el PIN. Espera unos minutos.');
-      if (pin && !igual(m.pin || '', pin)) { x.n++; intentos.set(ip, x); return c.send(JSON.stringify({ k: 'estado', e: 'pin', t: 'Escribe el PIN correcto.' })); }
-      const u = usuarioLimpio(fijo || m.usuario); if (!u) return error('Escribe tu usuario de TikTok, sin espacios.');
-      let s = salas.get(u);
-      if (!s) { if (salas.size >= maxSalas) return error('Ya hay demasiadas cuentas conectadas a la vez.'); s = new Sala(u, crear, sala); salas.set(u, s); }
-      clearTimeout(s.fin); s.clientes.add(c); mia = s; c.send(JSON.stringify(s.aviso()));
-    });
-    c.on('close', () => { if (!mia) return; const s = mia; s.clientes.delete(c); if (!s.clientes.size) s.fin = setTimeout(() => { s.cerrar(); salas.delete(s.usuario); }, gracia); });
+    let mia = null; c.viva = true; c.on('pong', () => { c.viva = true; }); c.on('error', () => {}); const ip = ipDe(q);
+    c.on('message', b => { let m; try { m = JSON.parse(b); } catch { return; } if (m?.k === 'hola' && !mia) mia = entrar(m, ip, c); });
+    c.on('close', () => salir(mia, c));
   });
+  // Canal de respaldo: una respuesta web que no termina, con un aviso por línea.
+  async function flujo(q, r) {
+    let b = ''; try { for await (const x of q) { b += x; if (b.length > 2048) throw 0; } b = JSON.parse(b); } catch { r.writeHead(400); r.end(); return; }
+    r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
+    const c = { get readyState() { return r.writableEnded || r.destroyed ? 3 : 1; }, send: s => { r.write(s + '\n'); } };
+    r.write(' '.repeat(2048) + '\n'); const s = entrar(b, ipDe(q), c); if (!s) { r.end(); return; }
+    const p = setInterval(() => r.write('\n'), 15000); r.on('close', () => { clearInterval(p); salir(s, c); });
+  }
   const latido = setInterval(() => { for (const c of wss.clients) { if (!c.viva) { c.terminate(); continue; } c.viva = false; c.ping(); } }, 25000);
   return new Promise(ok => http.listen(puerto, () => ok({ puerto: http.address().port, salas, cerrar() { clearInterval(latido); for (const s of salas.values()) { clearTimeout(s.fin); s.cerrar(); } for (const c of wss.clients) c.terminate(); http.close(); } })));
 }

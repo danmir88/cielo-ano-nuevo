@@ -345,17 +345,23 @@ function estado(m){
  conE=m.e;$('conTxt').textContent=m.t;$('aviso').textContent=m.t;apunta(m.t);
  if(m.e==='pin'){$('pinCaja').hidden=false;$('entrada').hidden=false;$('pin').focus();parar();return}
  if(m.e==='error'){$('entrada').hidden=false;parar();return}
- if(m.e==='vivo'){golpes=0;$('entrada').hidden=true;$('panel').classList.remove('on');document.body.classList.add('limpia');medir()}
+ if(m.e==='vivo'){golpes=rapida?0:2;$('entrada').hidden=true;$('panel').classList.remove('on');document.body.classList.add('limpia');medir()}
 }
 function parar(){clearTimeout(espWs);const w=ws;ws=null;if(w){w.onclose=null;w.close()}}
 function conectar(){
  parar();if(modo!=='vivo')return;let w;
- const mal=()=>{if(ws!==w&&w)return;ws=null;golpes++;conE='';const nunca=golpes>2&&!abierta;$('aviso').textContent=$('conTxt').textContent=nunca?'Esta copia no tiene el conector. Ábrela desde tu propio enlace, donde está el paquete completo.':'Sin conexión. Reintentando.';espWs=setTimeout(conectar,Math.min(15000,1000*2**Math.min(4,golpes-1)))};
+ const mal=()=>{if(ws!==w&&w)return;ws=null;golpes++;conE='';const nunca=golpes>3&&!abierta;$('aviso').textContent=$('conTxt').textContent=nunca?'Esta copia no tiene el conector. Ábrela desde tu propio enlace, donde está el paquete completo.':'Sin conexión. Reintentando.';espWs=setTimeout(conectar,Math.min(15000,1000*2**Math.min(4,golpes-1)))};
+ // si el canal rápido no abre dos veces, usa el de respaldo
+ if(golpes>=2&&!rapida){w={readyState:1,ctl:new AbortController,close(){this.readyState=3;this.ctl.abort()},send(){fetch('sigo',{method:'POST'}).catch(()=>{})}};ws=w;
+  (async()=>{const r=await fetch('flujo',{method:'POST',body:JSON.stringify({usuario:cuenta,pin:$('pin').value||leer('pin')||''}),signal:w.ctl.signal});if(!r.ok||!r.body)throw 0;const l=r.body.getReader(),d=new TextDecoder;let b='',ult=performance.now();
+   w.vigia=setInterval(()=>{if(performance.now()-ult>45000)w.ctl.abort()},5000);
+   for(;;){const{done,value}=await l.read();if(done)break;ult=performance.now();b+=d.decode(value,{stream:true});const L=b.split('\n');b=L.pop();for(const x of L)if(x.trim()&&ws===w){abierta=true;llega(JSON.parse(x))}}
+  })().catch(()=>{}).finally(()=>{clearInterval(w.vigia);w.readyState=3;if(ws===w)mal()});return}
  try{w=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+location.pathname.replace(/[^/]*$/,'')+'ws')}catch{w=null;return mal()}
- ws=w;w.onopen=()=>{abierta=true;w.send(JSON.stringify({k:'hola',usuario:cuenta,pin:$('pin').value||leer('pin')||''}))};
- w.onmessage=ev=>{if(ws!==w)return;let m;try{m=JSON.parse(ev.data)}catch{return}if(m.k==='estado'&&m.e!=='pin'&&m.e!=='error'&&$('pin').value)guardar('pin',$('pin').value);recibir(m)};w.onclose=mal;
+ ws=w;w.onopen=()=>{abierta=rapida=true;w.send(JSON.stringify({k:'hola',usuario:cuenta,pin:$('pin').value||leer('pin')||''}))};
+ w.onmessage=ev=>{if(ws!==w)return;let m;try{m=JSON.parse(ev.data)}catch{return}llega(m)};w.onclose=mal;
 }
-let abierta=false;
+let abierta=false,rapida=false;function llega(m){if(m.k==='estado'&&m.e!=='pin'&&m.e!=='error'&&$('pin').value)guardar('pin',$('pin').value);recibir(m)}
 function limpiarTodo(){cola=[];colaS=[];nom=[];coh=[];prog=[];part=[];dichos=[];gente.clear();sig={};likes=0;metaN=300;hito=0;viendo=0;cartel=combo=null;marcas=[];diario=[];ocupado=callado=0;sucioD=true}
 function empezar(vivo){modo=vivo?'vivo':'demo';$('auto').value=vivo?'0':'2';limpiarTodo();if(vivo){golpes=0;abierta=false;conectar()}else{parar();conE='';$('conTxt').textContent='Demostración, sin conectar';$('entrada').hidden=true}}
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();cuenta=limpiaCuenta($('cuenta').value);if(!/^[a-z0-9._]{2,30}$/.test(cuenta)){$('aviso').textContent='Escribe tu usuario de TikTok, sin espacios.';return}
@@ -365,7 +371,7 @@ $('cuenta').value=leer('cuenta')||'';
 // un solo toque deja encendidos el sonido y la voz
 function prende(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}if(mudo){mudo=false;$('sonido').textContent='Silenciar';$('sonido').setAttribute('aria-pressed',true)}if(!vozOn&&V)cambiaVoz()}
 setInterval(()=>{if(ws?.readyState===1)ws.send('{"k":"sigo"}')},240000); // los alojamientos gratuitos se duermen sin actividad
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&modo==='vivo'){ac?.resume();if(!ws||ws.readyState>1){golpes=0;conectar()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&modo==='vivo'){ac?.resume();if(!ws||ws.readyState>1){golpes=rapida?0:2;conectar()}}});
 $('malas').value=extra;$('malas').onchange=()=>{extra=$('malas').value;guardar('malas',extra);armarFiltro()};
 
 /* ---------- Controles ---------- */
