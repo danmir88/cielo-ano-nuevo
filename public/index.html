@@ -67,6 +67,7 @@ html,body{overscroll-behavior:none;height:100dvh}#instalar[hidden],#pista[hidden
   <h2>Conexión con TikTok</h2>
   <p id="conTxt" role="status">Sin conectar</p>
   <div class="g"><button id="cambiar">Cambiar cuenta</button><button id="limpia">Pantalla limpia</button></div>
+  <div id="tapaCaja" hidden><button id="tapa" aria-pressed="false" style="margin-top:8px">Ocultar hora y batería (prueba)</button></div>
   <p style="margin-top:8px">Con la pantalla limpia, toca dos veces el cielo para recuperar los controles.</p>
   <h2>Qué está pasando</h2><p id="ritmo"></p><ul id="diario"></ul>
   <h2>Filtro de mensajes</h2>
@@ -206,7 +207,7 @@ const grande=()=>nom.some(n=>n.r>40)||coh.some(k=>k.big)||prog.some(p=>p.big);
 function lugar(){const f=grande()?[.585]:[.29,.435,.58],l=[];for(const a of f)for(const x of[122,322])l.push([x+R(-8,8),B0*a*1.24-B0*.03]);
  const libre=l.filter(p=>![...nom,...coh.filter(k=>k.al).map(k=>({x:k.tx,y:k.ty}))].some(n=>Math.abs(n.x-p[0])<150&&Math.abs(n.y-p[1])<112));return libre.length?pick(libre):null}
 const album=new Map;
-function retrato(l){const k=l[0];if(album.has(k))return album.get(k);const im=new Image,op=[...l,...(modo==='vivo'?l.map(u=>'foto?u='+encodeURIComponent(u)):[])];let i=0;im.referrerPolicy='no-referrer';im.onerror=()=>{if(++i<op.length)im.src=op[i]};im.src=op[0];album.set(k,im);if(album.size>160)album.delete(album.keys().next().value);return im}
+function retrato(l){const k=l[0];if(album.has(k))return album.get(k);const im=new Image,propias=modo==='vivo'?l.map(u=>'foto?u='+encodeURIComponent(u)):[],op=propias.length&&puedeTapar()?propias:[...l,...propias];let i=0;im.referrerPolicy='no-referrer';im.onerror=()=>{if(++i<op.length)im.src=op[i]};im.src=op[0];album.set(k,im);if(album.size>160)album.delete(album.keys().next().value);return im}
 function nombre(u,t,x,y,c,o={}){const n={u,t,x,y,c,r:o.r||33,d:o.d||4.6,a:0,im:null};if(o.foto?.length)n.im=retrato(o.foto);nom.push(n);if(nom.length>14)nom.shift();totalNom++}
 function lanzarComentario(k){
  const l=lugar();if(!l)return false;const[x,y]=l,c=pick(COL),f=pick(['esfera','anillo','estrella','sauce','esfera','corazon']);
@@ -381,6 +382,14 @@ $('cuenta').value=leer('cuenta')||'';
 const tactil=matchMedia('(pointer:coarse)').matches,comoApp=()=>matchMedia('(display-mode:fullscreen)').matches||matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 function completa(){document.activeElement?.blur?.();if(!tactil||document.fullscreenElement||comoApp())return;try{document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>{})}catch{}}
 cv.addEventListener('click',()=>{if(document.body.classList.contains('limpia'))completa()}); // si al volver de TikTok reaparecen las barras, un toque las quita
+// En iPhone solo un video puede ocultar la hora y la batería: se muestra el mismo cielo como video a pantalla completa.
+let tapaOn=false,enVideo=false,espTapa=0,vid=null;
+const puedeTapar=()=>/iPhone/.test(navigator.userAgent)&&!!cv.captureStream&&!!document.createElement('video').webkitEnterFullscreen;
+$('tapaCaja').hidden=!puedeTapar();
+function preparar(){if(vid)return;vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.disablePictureInPicture=true;vid.setAttribute('aria-hidden','true');vid.style.cssText='position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';$('stage').append(vid);
+ vid.addEventListener('webkitbeginfullscreen',()=>{enVideo=true});vid.addEventListener('webkitendfullscreen',()=>{enVideo=false;vid.play().catch(()=>{})});vid.addEventListener('pause',()=>{if(tapaOn)setTimeout(()=>vid.play().catch(()=>{}),150)});vid.srcObject=cv.captureStream(30);vid.play().catch(()=>{})}
+function tapar(){try{preparar();vid.play().catch(()=>{});vid.webkitEnterFullscreen()}catch{}}
+$('tapa').onclick=()=>{tapaOn=!tapaOn;$('tapa').setAttribute('aria-pressed',tapaOn);$('tapa').textContent=tapaOn?'Mostrar hora y batería':'Ocultar hora y batería (prueba)';if(tapaOn){document.body.classList.add('limpia');$('panel').classList.remove('on');medir();preparar();tapar()}};
 document.addEventListener('fullscreenchange',()=>setTimeout(medir,60));
 let instala=null;const verPista=()=>{const f=tactil&&!comoApp();$('instalar').hidden=!f||!instala;$('pista').hidden=!f||!!instala;$('pista').textContent=/iPhone|iPad/.test(navigator.userAgent)?'Para verla a pantalla completa: Compartir, luego Agregar a inicio, y ábrela desde ese ícono.':'Para que abra siempre a pantalla completa: menú del navegador, Agregar a pantalla principal.'};verPista();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instala=e;verPista()});addEventListener('appinstalled',()=>{instala=null;$('instalar').hidden=true;$('pista').hidden=false;$('pista').textContent='Listo. Ábrela desde su ícono.'});
@@ -401,7 +410,7 @@ SHOWS.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.n
  const l=document.createElement('label'),n=document.createElement('input');n.id='r'+i;n.type='number';n.min=1;n.max=100000;n.inputMode='numeric';l.htmlFor=n.id;l.textContent=s.n+', desde';n.value=s.m;n.onchange=()=>{s.m=Math.max(1,n.value|0);n.value=s.m;guardar('monedas'+i,s.m)};$('nombresR').append(l,n)});
 $('ciudad').innerHTML=CIU.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');$('ciudad').onchange=()=>irA(+$('ciudad').value);
 $('abrir').onclick=()=>{cajon(false);$('panel').classList.add('on')};$('cerrar').onclick=()=>$('panel').classList.remove('on');
-$('limpia').onclick=()=>{completa();document.body.classList.add('limpia');$('panel').classList.remove('on');medir()};let toque=0;cv.addEventListener('pointerdown',()=>{const n=performance.now();if(n-toque<380&&document.body.classList.contains('limpia')){document.body.classList.remove('limpia');medir()}toque=n});
+$('limpia').onclick=()=>{completa();document.body.classList.add('limpia');$('panel').classList.remove('on');medir()};let toque=0;cv.addEventListener('pointerdown',()=>{const n=performance.now();clearTimeout(espTapa);if(n-toque>=380&&tapaOn&&document.body.classList.contains('limpia'))espTapa=setTimeout(tapar,420);if(n-toque<380&&document.body.classList.contains('limpia')){document.body.classList.remove('limpia');medir()}toque=n});
 $('final').onclick=()=>{$('panel').classList.remove('on');medianoche();festejo=false};
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 $('sonido').onclick=()=>{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();mudo=!mudo;$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo)};
@@ -416,6 +425,7 @@ const ro=new ResizeObserver(medir);ro.observe($('stage'));ro.observe($('borde'))
 document.fonts?.load('20px Righteous');document.fonts?.load('900 20px Nunito');
 // abre con el cielo ya encendido
 recibir({k:'comentario',u:{id:'demo-a',n:'Mari Sol'},t:'Salud para mi mamá'});recibir({k:'comentario',u:{id:'demo-b',n:'Don Beto'},t:'Tarija'});likes=140;for(let i=0;i<110;i++)avanzar(.03);
-let u=0;requestAnimationFrame(function c(n){const dt=Math.min(.05,(n-u)/1000||0);u=n;avanzar(dt);dibujar();requestAnimationFrame(c)});
+let u=0;const paso=n=>{const dt=Math.min(.05,(n-u)/1000||0);u=n;avanzar(dt);dibujar()};requestAnimationFrame(function c(n){paso(n);requestAnimationFrame(c)});
+setInterval(()=>{const n=performance.now();if(enVideo&&n-u>90)paso(n)},40); // por si el iPhone frena el dibujo detrás del video
 }
 </script></body></html>

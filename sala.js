@@ -35,7 +35,8 @@ export class Sala {
     con.on('error', mia(x => { const y = x?.exception || x; this.anotar('aviso: ' + this.limpio(y)); }));
     con.on('streamEnd', mia(() => this.caida('terminado')));
     con.on('disconnected', mia(() => this.caida('cortado')));
-    try { await con.connect(); if (this.con !== con || !this.viva) { con.disconnect?.().catch?.(() => {}); return; } this.fallos = 0; this.detalle = ''; this.ultimo = Date.now(); this.poner('vivo'); }
+    const antes = this.estado === 'buscando' && this.fallos && this.fallos < 3 ? this.numero : ''; // tras un corte vuelve directo a la misma sala, sin buscarla
+    try { const r = await (antes ? con.connect(antes) : con.connect()); if (this.con !== con || !this.viva) { con.disconnect?.().catch?.(() => {}); return; } this.fallos = 0; this.numero = r?.roomId || con.roomId || ''; this.detalle = ''; this.ultimo = Date.now(); this.poner('vivo'); }
     catch (x) { mia(() => this.caida(Sala.causa(x), x))(); }
   }
   limpio(x) { // texto corto del error, sin el usuario ni direcciones ni claves
@@ -53,6 +54,7 @@ export class Sala {
   caida(e, x) {
     const con = this.con; this.con = null; Promise.resolve(con?.disconnect?.()).catch(() => {});
     if (x) { this.detalle = e === 'esperando' ? '' : this.limpio(x); this.anotar(this.limpio(x)); console.log(e, this.limpio(x)); }
+    if (e !== 'cortado') this.numero = '';
     this.poner(e); this.fallos++;
     const s = e === 'esperando' || e === 'terminado' ? this.esperaOffline : e === 'limite' ? 60000 : e === 'usuario' ? this.esperaOffline : e === 'bloqueo' ? Math.min(60000, 15000 * this.fallos) : Math.min(30000, this.base * 2 ** Math.min(4, this.fallos - 1));
     clearTimeout(this.reloj); this.reloj = setTimeout(() => this.conectar(), s);
