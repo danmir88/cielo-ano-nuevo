@@ -750,7 +750,17 @@ $('decir').onclick=()=>{const t=$('dice').value.trim();if(t){evento({tipo:'comen
 $('subo').onclick=()=>evento({tipo:'comentario',usuario:yo()});
 $('like').onclick=()=>evento({tipo:'like',usuario:yo(),cantidad:20});
 $('pausa').onclick=()=>{pausa=!pausa;if(pausa)callar();$('pausa').textContent=pausa?'Continuar':'Pausar'};
-$('sonido').onclick=()=>{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();mudo=!mudo;$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo);son('bien')};
+/* Sonido en el iPhone: TikTok puede quitarle el audio a la página al abrir o apagar el micrófono. Aquí se recupera solo. */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+let sospecha=false;
+const nuevoAudio=()=>{const v=ac;sonando=null;ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();v?.close?.().catch(()=>{})};
+function revive(fuerte){if(!ac||mudo&&!hablar)return;if(ac.state!=='running')ac.resume().catch(()=>{});else if(fuerte){sospecha=false;const a=ac;a.suspend().then(()=>a.resume()).catch(()=>{})}}
+setInterval(()=>{if(ac&&ac.state!=='running'){sospecha=true;revive()}},1500);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sospecha=true;else setTimeout(()=>revive(true),400)});
+addEventListener('focus',()=>{sospecha=true});
+try{navigator.audioSession?.addEventListener?.('statechange',()=>{sospecha=true;revive()})}catch{}
+addEventListener('pointerup',ev=>{if(ev.target.id==='sonido'||ev.target.id==='voz')return;if(sospecha&&ac&&!(mudo&&!hablar)){sospecha=false;nuevoAudio()}else revive()}); // un toque estrena el audio si pudo quedar mudo
+$('sonido').onclick=()=>{mudo=!mudo;if(!mudo||!ac)nuevoAudio();$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo);son('bien')};
 $('otra').onclick=votacion;$('voto').innerHTML=CIUDADES.map((c,i)=>`<option value="${i+1}">${i+1}. ${c.n}</option>`).join('');$('votar').onclick=()=>votarPor(yo(),$('voto').value);$('salir').onclick=cerrar;
 $('voz').onclick=async()=>{
  const m=$('vozMsg'),b=$('voz');
