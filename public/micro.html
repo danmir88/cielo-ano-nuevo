@@ -295,6 +295,17 @@ const decirNube=t=>{$('nubeMsg').textContent=t};
 const cielo=k=>{try{return localStorage.getItem('cielo-'+k)}catch{return null}}; // la cuenta y el PIN ya escritos en la página del cielo
 const cuentaLimpia=t=>String(t||'').trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i,'').replace(/^@/,'').split(/[/?]/)[0].toLowerCase();
 const nuevos=new Set;
+/* Bienvenida: todos los que entran al live suben al micro */
+let llegan=[],saludoT=0,vozT=0;const presentes=new Map; // quién entró y cuándo; TikTok no avisa cuando alguien se va
+const LUGARES=42;
+function entra(quien){const nuevo=!presentes.has(quien);presentes.delete(quien);presentes.set(quien,reloj);if(presentes.size>400)presentes.delete(presentes.keys().next().value);
+ if(nuevo&&!llegan.includes(quien)||e.est==='viaje'&&!e.pas.some(p=>p.n===quien)&&!llegan.includes(quien))llegan.push(quien)}
+function asiento(n){if(e.pas.length>=LUGARES&&!e.pas.some(p=>p.n===n)){const i=e.pas.findIndex(p=>!e.aportes[p.n]);if(i<0)return;e.pas.splice(i,1)}subir(n)} // lleno: cede su lugar quien subió primero y no participa
+function bienvenida(dt){saludoT-=dt;vozT-=dt;if(!llegan.length||saludoT>0||e.est==='fin')return;
+ if(e.est==='voto'){if(V.gana!==null||dicho.t<dicho.d)return;const u=llegan.shift();saludoT=1;di('sube',u);return} // sube cuando arranque
+ const g=llegan.splice(0,Math.max(1,Math.ceil(llegan.length/3)));g.forEach(asiento);saludoT=2.2;
+ const n=g.length,t=n===1?g[0]:n===2?g[0]+' y '+g[1]:g[0]+', '+g[1]+' y '+(n-2)+' más';
+ aviso('¡Hola, '+t+'!',n===1?'Ya estás en el micro':'Ya están en el micro',1);if(vozT<=0&&dicho.t>=dicho.d){vozT=9;di('sube',g[0])}}
 function llega(m){
  if(m.k==='estado'){
   if(m.e==='pin'||m.e==='error'){nubeSi=false;nube?.close?.();motivo='Sin conexión con TikTok';estadoNube(false);$('entrada').hidden=false;if(m.e==='pin')$('pinCaja').hidden=false;$('avisoE').textContent=String(m.t).replace('Escribe el PIN que pusiste','Escriba el PIN que puso').replace('Escribe tu','Escriba su').replace('Espera unos','Espere unos');return}
@@ -307,6 +318,7 @@ function llega(m){
  else if(m.k==='like'){let n=lim(+m.n||1,1,300);while(n>0){evento({tipo:'like',usuario:quien,cantidad:Math.min(50,n)});n-=50}}
  else if(m.k==='regalo'){const n=lim(+m.n||1,1,99),v=Math.max(1,(+m.m||1)/n);evento({tipo:'regalo',usuario:quien,regalo:efecto(v),cantidad:Math.min(n,10)})}
  else if(m.k==='sigue'){if(nuevos.has(id))return;nuevos.add(id);if(e.est==='voto'){espera.add(quien);return}if(e.est!=='viaje')return;activos.set(quien,reloj);subir(quien);const p=e.pas.find(p=>p.n===quien);if(p)p.tag=6;e.aportes[quien]=(e.aportes[quien]||0)+3;aviso(quien,'nos sigue y ya tiene asiento',1);confeti();son('bien')}
+ else if(m.k==='entra')entra(quien);
  else if(m.k==='comparte'){if(e.est!=='viaje'||nuevos.has('c'+id))return;nuevos.add('c'+id);activos.set(quien,reloj);e.gas=lim(e.gas+10,0,100);aviso(quien,'compartió y cargó gasolina',1);son('bien')}
  else return;
  nubeN++;const h=performance.now();if(h-ultimoN>500){ultimoN=h;decirNube('Conectado con su live. Avisos recibidos: '+nubeN+'.')}
@@ -348,7 +360,7 @@ function cerrar(){
  if(e.est!=='voto'||V.gana!==null)return;const n=conteo(),m=Math.max(...n);V.gana=pick(n.map((v,i)=>i).filter(i=>n[i]===m&&i!==descansa));V.t=0;C=CIUDADES[V.gana];son('bien');di('gana',C.n);
 }
 function votoPaso(dt){
- V.t+=dt;if(V.gana!==null){if(V.t>4){const quienes=[...V.votos.keys()];descansa=V.gana;nuevo();e.gas=lim(e.gas+tanque,0,100);tanque=0;[...new Set([...espera,...cola.map(c=>c.usuario),...quienes])].slice(0,14).forEach(n=>subir(n));espera.clear();colaT=2;e.pas.forEach(p=>p.tag=R(0,3));dicho.d=0;di('nuevo')}return}
+ V.t+=dt;if(V.gana!==null){if(V.t>4){const quienes=[...V.votos.keys()];descansa=V.gana;nuevo();e.gas=lim(e.gas+tanque,0,100);tanque=0;[...new Set([...espera,...cola.map(c=>c.usuario),...quienes,...[...presentes].reverse().filter(p=>reloj-p[1]<900).map(p=>p[0])])].slice(0,LUGARES-6).forEach(n=>subir(n));llegan=[];espera.clear();colaT=2;e.pas.forEach(p=>p.tag=R(0,3));dicho.d=0;di('nuevo')}return}
  const n=conteo(),m=Math.max(...n);if(m&&n[CIUDADES.indexOf(C)]<m)C=CIUDADES[n.indexOf(m)];
  if(V.t>+$('dura').value)cerrar();
 }
@@ -383,7 +395,7 @@ function paso(dt){
  e.sinGas=e.gas<=0?e.sinGas+dt:0;
  for(const v of e.vacas)if(v.t<=0)v.s+=dt*1.6;
  const at=alto(e.x-RUEDA),ad=alto(e.x+RUEDA),na=-Math.atan2(ad-at,RUEDA*2)*(1-e.vuelo);
- const carga=lim((e.pas.length-6)/30,0,1);
+ const carga=lim((e.pas.length-6)/50,0,1);
  e.sv-=(na-e.ang)*(e.llanta?1.2:2.6+1.6*carga)*(e.lluvia?1.3:1)*(1+Math.max(0,e.t-80)/110);e.ang=na;
  let ac=-(15-7.5*carga)*e.sway-(e.llanta?4:(e.lluvia?.75:1.25)*C.frena)*e.sv+gira*7;
  if(e.viento>0&&!e.llanta)ac+=e.dir*(2.4+Math.max(0,e.t-80)/60);
@@ -715,7 +727,7 @@ function resultado(){
 
 /* ---------- Ciclo ---------- */
 function avanzar(dt){
- reloj+=dt;cartelT-=dt;animar(dt);e.shake*=Math.pow(.05,dt);
+ reloj+=dt;cartelT-=dt;animar(dt);bienvenida(dt);e.shake*=Math.pow(.05,dt);
  if(e.est==='voto'){publico(dt);votoPaso(dt)}else if(e.est==='viaje'){if(cola.length&&(colaT-=dt)<=0){colaT=2.5;evento(cola.shift())}publico(dt);for(let i=0;i<2&&e.est==='viaje';i++)paso(dt/2)}else finPaso(dt);
  for(const p of e.part){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}e.part=e.part.filter(p=>p.t<p.d);
  for(const a of e.avisos)a.t+=dt;
@@ -737,7 +749,7 @@ $('usuario').value=leer('usuario')||cielo('cuenta')||'';
 $('cambiar').onclick=()=>{$('entrada').hidden=false};
 $('demo').onclick=()=>{$('entrada').hidden=true};
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();const u=cuentaLimpia($('usuario').value);if(!/^[a-z0-9._]{2,30}$/.test(u)){$('avisoE').textContent='Escriba su usuario de TikTok, sin espacios.';return}
- guardar('usuario',u);$('avisoE').textContent='';$('entrada').hidden=true;const v=nube;nube=null;v?.close?.();nubeSi=true;nubeN=golpes=0;nuevos.clear();motivo='Buscando su live';decirNube('Buscando su live.');
+ guardar('usuario',u);$('avisoE').textContent='';$('entrada').hidden=true;const v=nube;nube=null;v?.close?.();nubeSi=true;nubeN=golpes=0;nuevos.clear();presentes.clear();llegan=[];motivo='Buscando su live';decirNube('Buscando su live.');
  if(mudo)$('sonido').click();if(!hablar)$('voz').click();empezarVivo();subirNube()};
 const verPanel=v=>{$('panel').classList.toggle('on',v);$('abrir').style.display=v?'none':''};
 const completa=()=>{try{const a=document.documentElement;if(!document.fullscreenElement)a.requestFullscreen?.({navigationUI:'hide'})?.then(()=>screen.orientation?.lock?.('portrait')).catch(()=>{})}catch{}};
