@@ -405,6 +405,8 @@ $('limpia').onclick=()=>{completa();document.body.classList.add('limpia');$('pan
 $('final').onclick=()=>{$('panel').classList.remove('on');medianoche();festejo=false};
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 $('sonido').onclick=()=>{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();mudo=!mudo;$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo)};
+// el iPhone pausa el sonido al cambiar de aplicación: cualquier toque lo recupera
+addEventListener('pointerup',()=>{if(!mudo&&ac&&ac.state!=='running')ac.resume().catch(()=>{});if(vozOn&&V?.paused)V.resume()});
 function cambiaVoz(){if(!V){$('vozMsg').textContent='Este navegador no puede leer en voz alta.';return}vozOn=!vozOn;$('voz').textContent=vozOn?'Silenciar voz':'Activar voz';$('voz').setAttribute('aria-pressed',vozOn);dichos=[];V.cancel();hab=0;if(vozOn)hablar('¡Bienvenidos al cielo de Año Nuevo!')}
 $('voz').onclick=cambiaVoz;
 for(const i of['meta']){const v=leer(i);if(v)$(i).value=v;$(i).addEventListener('input',()=>guardar(i,$(i).value))}
