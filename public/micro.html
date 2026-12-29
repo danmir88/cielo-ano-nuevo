@@ -170,7 +170,7 @@ function nuevo(){
  record=+(leer('record-'+C.id)||0);
  e={x:0,v:0,sway:0,sv:0,ang:0,gas:80,est:'viaje',t:0,pas:[],colados:0,pozos:[],rios:[],vacas:[],puentes:[],prox:1300,viento:0,dir:1,proxAire:R(8,16),proxLluvia:R(12,30),
   turbo:0,llanta:0,alas:0,lluvia:0,vuelo:0,sinGas:0,avisos:[],part:[],pueblo:0,aportes:{},culpa:null,lento:1,shake:0,motivo:'',nuevoRecord:false,
-  tramos:[],calle:null,bif:null,proxBif:7,usadas:[],oro:0,dueno:'',carteles:[],empuje:0};
+  tramos:[],calle:null,bif:null,proxBif:7,usadas:[],oro:0,dueno:'',carteles:[],empuje:0,reto:null,proxReto:4,caen:[],rey:'',fueron:new Set,proxBaja:12};
  junta={};
 }
 nuevo();
@@ -209,12 +209,14 @@ function orden(u,t){ // devuelve verdadero si el comentario era una orden
  const q=comun(String(t)).replace(/['’`]/g,'').trim(),a=e.aportes[u]??=0;activos.set(u,reloj);
  if(e.bif&&!e.bif.gana){let i=/^[ab12]$/.test(q)?'ab12'.indexOf(q)%2:/^(la )?[ab]\b/.test(q)&&q.length<9?(q.replace('la ','')[0]==='a'?0:1):e.bif.op.findIndex(o=>q.includes(comun(o[0]).replace(/^(calle|av\.) /,'').replace(/'/g,'')));
   if(i>=0){if(!e.bif.votos.has(u)){e.aportes[u]=a+1;son('sube')}e.bif.votos.set(u,i);return true}}
+ if(e.reto&&!e.reto.fin&&retoComenta(u,q))return true;
  const col=COLORES[Object.keys(COLORES).find(c=>new RegExp('\\b'+c+'\\b').test(q))];
  if(/\bsub/.test(q)||col&&(q.length<16||/color|ropa|vest|pon(me|es|ga)?\b/.test(q))){if(!e.pas.some(p=>p.n===u))di('sube',u);subir(u);const p=e.pas.find(p=>p.n===u);if(col&&p){p.ropa=col;p.tag=4}e.aportes[u]=a+1;return true}
  if(q&&reloj-(freno[u]||-9)<1.2)return true;freno[u]=reloj;
  if(/^(izq|a la izq|izquierda)/.test(q)||/^(der|a la der|derecha)/.test(q)){const d=/izq/.test(q)?-1:1;e.empuje+=d*(d*e.sway<0?.13:.04);e.empuje=lim(e.empuje,-.4,.4);e.aportes[u]=a+.5;return true}
  if(/bocina|\bpiii?\b|^pi pi/.test(q)){if(bocina())aviso(u,'tocó la bocina',1);else son('bocina');e.aportes[u]=a+.5;return true}
  if(/empuj/.test(q)){if(e.gas<30)e.gas=lim(e.gas+3,0,100);e.aportes[u]=a+.5;return true}
+ if(gesto(u,q))return true;
  for(const c of RUTAS[C.id].cosas)if(q.includes(c[0])){
   flota(c[1],4);e.aportes[u]=a+1;if(c[2]==='gas')e.gas=lim(e.gas+3,0,100);else if(c[2]==='calma'){e.sv*=.6;e.sway*=.9}else e.part.length&&(e.v*=1.06);
   const g=reunir('c:'+c[0],u,cuantos()+1);if(g){flota(c[1],16);confeti();son('bien');cartel='¡Combo '+c[0].replace('cunape','cuñapé').replace('saltena','salteña').replace('castana','castaña').replace('teleferico','teleférico').replace('achachairu','achachairú')+'!';cartelT=2.6;
@@ -223,8 +225,68 @@ function orden(u,t){ // devuelve verdadero si el comentario era una orden
  for(const k in MOTIN)if(new RegExp('\\b'+k).test(q)||k==='animal'&&q.includes(comun(ANIMAL[C.ani][0].split(' ')[1]))){const g=reunir(k,u,cuantos()+1);e.aportes[u]=a+.5;
   if(g){const n=g.length>1?g[0]+' y '+(g.length-1)+' más':g[0],reg=MOTIN[k];efectoYa(reg,n,1);di('motin',n)}return true}
  const c=nombreCalle(t);if(c){const o=ajena(c[0]);if(o){aviso(u,'esa calle queda en '+o,0);return true}if(!pedidas.some(x=>x[2]===u)){pedidas.push([...c,u]);if(pedidas.length>12)pedidas.shift();aviso(u,'pidió '+c[0],1);e.aportes[u]=a+1}return true}
- return false;
+ decirEncima(u,t);return false;
 }
+/* ---------- Retos gratis: solo comentarios y likes ---------- */
+const GESTOS={baila:['💃','está bailando'],salta:['🤸','salta y mueve todo el micro'],canta:['🎤','canta para todos'],duerme:['💤','se durmió parado'],pedo:['💨','soltó un gas y cargó gasolina'],llora:['😭','llora por el pasaje'],beso:['😘','manda besos a todos']};
+function gesto(u,q){
+ const k=q.length<22&&Object.keys(GESTOS).find(k=>new RegExp('\\b'+k+'(r|ndo|n|s)?\\b').test(q)||k==='baila'&&/\bbail/.test(q)||k==='salta'&&/\bsalt(o|a)/.test(q)&&!/saltena/.test(q)||k==='canta'&&/\bcant/.test(q)||k==='duerme'&&/\bdorm/.test(q));if(!k)return;
+ asiento(u);const p=e.pas.find(p=>p.n===u);if(!p)return;p.acc={k,s:GESTOS[k][0],t:5};p.tag=5;e.aportes[u]=(e.aportes[u]||0)+.5;
+ if(k==='salta')e.sv+=R(-.1,.1);if(k==='pedo'){e.gas=lim(e.gas+4,0,100);flota('💨',5);nota(120,.35,'sawtooth',.06,60)}else flota(GESTOS[k][0],2);
+ aviso(u,GESTOS[k][1],1);if(Math.random()<.35)gps({baila:'{u} está bailando. Este micro ahora es discoteca.',salta:'{u}, no salte. La suspensión es prestada.',canta:'{u} está cantando. Buscando ruta alternativa.',duerme:'{u} se durmió. Se va a pasar de su parada.',pedo:'Se detecta un gas de {u}. Abran las ventanas.',llora:'{u} está llorando. El pasaje no estaba tan caro.',beso:'{u} manda besos. Recalculando corazón.'}[k],u,2);return true}
+const GROSERO=/idiot|imbecil|estupid|tarad|mongol|violad|matar|suicid|muer[ae]te|indio de|negro de|gay|puta|culo|tet[ao]s|pene|droga|coca[ií]na|https?:|www|\.com|@|wa\.me/i;
+function decirEncima(u,t){ // lo que escriben sale sobre su pasajero, si está limpio
+ t=String(t).replace(/[\p{Cc}\p{Cf}]/gu,'').replace(/\d{5,}/g,'').replace(/\s+/g,' ').trim();if(t.length<2)return;const q=comun(t),j=q.replace(/[^a-zñ]/g,'');if(FEO.test(q)||FEO.test(j)||GROSERO.test(q))return;
+ asiento(u);const p=e.pas.find(p=>p.n===u);if(!p)return;p.dice=t.length>34?t.slice(0,34).replace(/\s+\S*$/,''):t;p.diceT=5.5;p.tag=5.5;e.aportes[u]=(e.aportes[u]||0)+.3}
+const PREG=[['¿En qué departamento está el Salar de Uyuni?',/potosi/,'Potosí'],['¿En qué ciudad está el Cristo de la Concordia?',/cochabamba|cocha\b|cbba/,'Cochabamba'],['¿Qué lago comparten Bolivia y Perú?',/titi ?caca/,'Titicaca'],['¿Cuál es la capital constitucional de Bolivia?',/sucre/,'Sucre'],['¿Qué ciudad es famosa por su Carnaval y la Diablada?',/oruro/,'Oruro'],['¿Cuántos departamentos tiene Bolivia?',/\b9\b|nueve/,'Nueve'],['¿Qué ciudad se organiza por anillos?',/santa cruz|scz/,'Santa Cruz'],['¿En qué ciudad está el Cerro Rico?',/potosi/,'Potosí'],['¿En qué mes es el aniversario de Bolivia?',/agosto/,'Agosto'],['¿Qué animal andino escupe cuando se enoja?',/llama|alpaca/,'La llama'],['¿Qué instrumento andino chiquito tiene diez cuerdas?',/charango/,'El charango'],['Oro parece, plata no es. ¿Qué es?',/platano|banana/,'El plátano'],['¿Qué tiene dientes y no come?',/peine|ajo|serrucho|sierra|peineta/,'El peine'],['¿Qué sube y nunca baja?',/edad|años|anos/,'La edad'],['Verde por fuera, roja por dentro y con pepitas. ¿Qué es?',/sandia/,'La sandía'],['¿Qué se moja mientras seca?',/toalla/,'La toalla'],['¿Qué tiene cuello y no tiene cabeza?',/botella|camisa|polera/,'La botella']];
+let bolsa=[],bolsaP=[];const barajar=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+function abrirReto(){
+ e.proxReto=1e9;if(!bolsa.length)bolsa=barajar(['agarra','juicio','pregunta','likes','numero']);
+ let i=bolsa.findIndex(k=>k!=='juicio'||e.pas.filter(p=>!p.col).length>1);if(i<0){bolsa=[];i=0;bolsa=['numero']}const k=bolsa.splice(i,1)[0],r=e.reto={k,t:0,d:14,q:new Map,fin:''};
+ if(k==='agarra'){r.d=12;r.a='¡AGÁRRENSE! Comenta YA';r.b='Viene un hueco gigante. El que no se agarra, vuela';gps('Hueco gigante en doce segundos. Escriban ya, o salen volando.')}
+ if(k==='juicio'){const L=e.pas.filter(p=>!p.col),A=L.filter(p=>e.aportes[p.n]);r.u=pick(A.length?A:L).n;r.a='¿Bajamos a '+r.u+'?';r.b='No pagó su pasaje. Comenta SÍ o NO';gps(pick(['{u} no pagó su pasaje. ¿Lo bajamos? Comenten sí o no.','Alerta. {u} dice que paga a la bajada. ¿Lo bajamos? Sí o no.']),r.u)}
+ if(k==='pregunta'){r.d=18;if(Math.random()<.2){const a=R(6,30)|0,b=R(3,12)|0,c=R(1,5)|0;r.p=['Van '+a+' pasajeros, suben '+b+' y bajan '+c+'. ¿Cuántos quedan?',new RegExp('\\b'+(a+b-c)+'\\b'),String(a+b-c)]}else{if(!bolsaP.length)bolsaP=barajar(PREG);r.p=bolsaP.pop()}r.a='El primero gana la corona';r.b=r.p[0];gps('Pregunta. '+r.p[0])}
+ if(k==='likes'){r.n=0;r.meta=lim(Math.round((25+activos.size*12)/5)*5,30,400);r.a='¡'+r.meta+' LIKES y volamos!';r.b='Toca la pantalla sin parar';gps('Necesito '+r.meta+' likes para despegar. Toquen la pantalla.')}
+ if(k==='numero'){r.d=24;r.z=R(1,21)|0;r.lo=1;r.hi=20;r.a='Adivina mi número: del 1 al 20';r.b='Comenta un número. El que acierta gana la corona';gps('Estoy pensando un número del uno al veinte. Adivinen.')}
+ son('bien');
+}
+function corona(u){e.rey=u;asiento(u);const p=e.pas.find(p=>p.n===u);if(p){p.tag=7;p.acc={k:'baila',s:'👑',t:6}}e.aportes[u]=(e.aportes[u]||0)+3;e.gas=lim(e.gas+25,0,100);confeti();son('bien')}
+function retoComenta(u,q){
+ const r=e.reto,punto=()=>{if(!r.q.has(u)){e.aportes[u]=(e.aportes[u]||0)+1;son('sube')}};
+ if(r.k==='agarra'&&/^(ya+\b|agarr|me agarr)/.test(q)){punto();r.q.set(u,1);asiento(u);const p=e.pas.find(p=>p.n===u);if(p)p.tag=2.5;return true}
+ if(r.k==='juicio'&&/^(si+\b|s$|no+\b|n$)/.test(q)){punto();r.q.set(u,q[0]==='s'?1:0);return true}
+ if(r.k==='pregunta'&&r.p[1].test(q)){r.gana=u;corona(u);cerrarReto();return true}
+ if(r.k==='numero'){const n=+(/^(?:el |es el )?(\d{1,2})\b/.exec(q)||[])[1];if(!n)return;punto();r.q.set(u,1);if(n===r.z){r.gana=u;corona(u);cerrarReto()}else{if(n<r.z)r.lo=Math.max(r.lo,n+1);else r.hi=Math.min(r.hi,n-1);r.b=u+' dijo '+n+'. Está entre '+r.lo+' y '+r.hi;if(dicho.t>dicho.d)gps(n<r.z?'Más alto.':'Más bajo.','',1)}return true}
+}
+function bajar(p,vuela){ // sale del micro por los aires o caminando
+ const i=e.pas.indexOf(p);if(i<0)return;const s=SITIOS[i]||[0,-120];e.pas.splice(i,1);e.caen.push({p,x:CX+s[0]*esc,y:suelo-alto(e.x)+s[1]*esc,vx:vuela?R(-190,60):-60,vy:vuela?R(-520,-360):-150,a:0,va:vuela?R(-7,7):0,t:0})}
+const fallo=(t,u='')=>gps(t,u,3.5); // el resultado interrumpe a la pregunta
+function cerrarReto(){
+ const r=e.reto;if(r.fin)return;r.t=0;let f='';
+ if(r.k==='agarra'){const L=e.pas.filter(p=>!r.q.has(p.n)).sort((a,b)=>(presentes.get(a.n)||0)-(presentes.get(b.n)||0)).slice(0,Math.min(5,Math.max(1,Math.ceil(e.pas.length*.3))));e.pozos.push({x:e.x+150,w:60,d:30});
+  const v=L.slice(0,Math.max(0,e.pas.length-1));v.forEach(p=>bajar(p,1));son(v.length?'mal':'bien');f=v.length?(v.length===1?'¡Voló '+v[0].n+'!':'¡Volaron '+v.length+'! '+v[0].n+' y '+(v.length-1)+' más'):'¡Todos se agarraron!';r.b=v.length?'Para volver, comenta SUBO':'Nadie se cae hoy';if(!v.length)e.llanta=8;fallo(v.length?pick(['{u} salió volando. Recalculando pasajeros.','Adiós, {u}. Era buena persona.']):'Todos bien agarrados. Estoy sorprendido.',v[0]?.n)}
+ if(r.k==='juicio'){let si=0;for(const x of r.q.values())si+=x;const no=r.q.size-si,p=e.pas.find(p=>p.n===r.u);if(si>no&&p){bajar(p,1);son('mal');f='¡Abajo '+r.u+'!';fallo('El pueblo decidió. {u}, bájese. Puede volver escribiendo subo.',r.u)}else{e.gas=lim(e.gas+18,0,100);son('bien');f='¡'+r.u+' se queda!';fallo('{u} se queda. Y paga con gasolina.',r.u)}r.b='Sí: '+si+'   ·   No: '+no}
+ if(r.k==='pregunta'||r.k==='numero'){const x=r.k==='numero'?String(r.z):r.p[2];f=r.gana?'👑 ¡'+r.gana+' acertó!':'Nadie acertó';r.b='Era: '+x;fallo(r.gana?'Correcto. {u} es el nuevo rey del micro.':'Nadie acertó. Era '+x+'. Qué vergüenza, pasajeros.'.replace(/ {2,}/g,' '),r.gana)}
+ if(r.k==='likes'){if(r.n>=r.meta){e.alas=Math.max(e.alas,6);confeti();son('bien');f='¡DESPEGAMOS!';r.b='Gracias a todos por los likes';fallo('Despegando. Este micro no tiene licencia de vuelo.')}else{f='Faltaron '+Math.ceil(r.meta-r.n)+' likes';r.b='A la próxima volamos';son('mal');fallo('Faltaron '+Math.ceil(r.meta-r.n)+' likes. Seguimos por tierra.')}}
+ r.fin=f}
+function retoPaso(dt){const r=e.reto;r.t+=dt;if(!r.fin&&r.t>r.d)cerrarReto();else if(r.fin&&r.t>3.4){e.reto=null;e.proxBif=Math.max(e.proxBif,e.t+4)}}
+function cartaReto(y){const r=e.reto;if(!r)return;rr(21,y-3,W-42,104,18,r.fin?'#ffc928':'#2a1530');rr(24,y,W-48,98,15,'#5b46b8');const q=Math.max(0,Math.ceil(r.d-r.t)),m=W-(r.fin?80:150),x=r.fin?W/2:W/2-32;
+ cabe(r.fin||r.a,x,y+30,27,m,'#ffc928');cabeT(r.b,x,y+61,18,m);
+ if(!r.fin){cir(W-60,y+42,25,'#2a1530');txt(q,W-60,y+44,25,'#ffc928','center','400',TIT);const k=r.k==='likes'?r.n/r.meta:1-r.t/r.d;rr(38,y+80,W-76,10,5,'#2a1530');if(k>.02)rr(38,y+80,Math.max(10,(W-76)*lim(k,0,1)),10,5,r.k==='likes'?'#ff5c8a':'#7ff0c4')}}
+function salidas(dt){ // TikTok no avisa quién se va: se compara con cuántos están viendo
+ for(const c of e.caen){c.t+=dt;c.vy+=900*dt;c.x+=(c.vx-e.v*.55)*dt;c.y+=c.vy*dt;c.a+=c.va*dt;const y=suelo-alto(e.x+c.x-CX)-22;if(c.y>y&&c.vy>0){c.y=y;c.vy*=-.35;c.va*=.5}}e.caen=e.caen.filter(c=>c.t<3.2);
+ if(e.t<e.proxBaja)return;e.proxBaja=e.t+5;if(+$('auto').value||!presentes.size)return;
+ const L=e.pas.filter(p=>!p.col&&reloj-(presentes.get(p.n)??-999)>(viendoN?75:300)).sort((a,b)=>(presentes.get(a.n)||0)-(presentes.get(b.n)||0));
+ if(L.length&&e.pas.length>1&&(!viendoN||e.pas.filter(p=>!p.col).length>viendoN)){const p=L[0];presentes.delete(p.n);bajar(p);aviso(p.n,'se bajó en la esquina',1);if(Math.random()<.4)gps('{u} se bajó. Ni se despidió.',p.n,1)}}
+/* GPS: voz de robot gratuita del celular */
+const RB=window.speechSynthesis;let gpsCola=null,rbA=null;
+const oral=n=>String(n||'').replace(/[^\p{L} ]/gu,' ').replace(/\s+/g,' ').trim()||'alguien';
+function gps(s,u='',p=3){
+ if(dicho.t<dicho.d&&dicho.p>=p){if(p>1)gpsCola=[s,u,p,reloj];return}
+ callar();const v=s.replaceAll('{u}',u);dicho={s:v,t:0,d:1.4+v.length*.075,p,u:'GPS',gps:1};ultCharla=0;if(!RB||!hablar)return;
+ const h=rbA=new SpeechSynthesisUtterance(s.replaceAll('{u}',oral(u))),l=RB.getVoices().filter(v=>/^es/i.test(v.lang)),z=l.find(v=>/(BO|MX|US|419|AR|CO|PE)/i.test(v.lang.slice(2)))||l[0];if(z)h.voice=z;h.lang=z?z.lang.replace('_','-'):'es-MX';h.rate=1.08;h.pitch=.7;h.volume=1;
+ const d=dicho;h.onend=()=>{if(dicho===d)d.d=Math.min(d.d,d.t+.3)};RB.speak(h)}
+function gpsPaso(){if(gpsCola&&dicho.t>=dicho.d){const[s,u,p,t]=gpsCola;gpsCola=null;if(reloj-t<6)gps(s,u,p)}}
 /* Bifurcación: cada tanto el público elige la siguiente calle */
 function abrirBif(){
  pedidas=pedidas.filter(c=>!ajena(c[0]));
@@ -240,7 +302,9 @@ function cerrarBif(){
 }
 function rutaPaso(dt){
  if(Math.random()<.01)cuantos();e.oro=Math.max(0,e.oro-dt);e.sv+=e.empuje*dt*7;e.empuje*=Math.pow(.02,dt);
- if(e.bif){e.bif.t+=dt;if(!e.bif.gana&&e.bif.t>e.bif.d)cerrarBif();else if(e.bif.gana&&e.bif.t>2.6){e.bif=null;e.proxBif=e.t+15}}
+ if(e.bif){e.bif.t+=dt;if(!e.bif.gana&&e.bif.t>e.bif.d)cerrarBif();else if(e.bif.gana&&e.bif.t>2.6){e.bif=null;e.proxBif=e.t+15;e.proxReto=e.t+2.5}}
+ else if(e.reto)retoPaso(dt);
+ else if(e.t>e.proxReto&&e.gas>0&&e.pas.length)abrirReto();
  else if(e.t>e.proxBif&&e.gas>0)abrirBif();
  for(const t of e.tramos)if(!t.ya&&e.x>t.x){t.ya=1;e.calle={n:t.n,tipo:t.tipo,u:t.u};cartel=t.n;cartelT=2.2;if(t.tipo==='mercado'){e.gas=lim(e.gas+22,0,100);flota('🧺',6);aviso('La casera','regala yapa de gasolina',1)}if(t.u)aviso(t.u,'nos trajo por aquí',1)}
  e.carteles=e.carteles.filter(c=>c.x>e.x-400);
@@ -256,7 +320,7 @@ function evento({tipo,gratis,usuario,texto='',regalo,cantidad=1}){
  activos.set(usuario,reloj);if(tipo==='comentario'&&texto){orden(usuario,texto);return}
  const a=e.aportes[usuario]??=0;
  if(tipo==='comentario'){if(!e.pas.some(p=>p.n===usuario))di('sube',usuario);subir(usuario);e.aportes[usuario]=a+1}
- else if(tipo==='like'){if(Math.random()<.12||cantidad>=20)di('like',usuario);e.gas=lim(e.gas+cantidad*.35,0,100);e.aportes[usuario]=a+cantidad*.05;
+ else if(tipo==='like'){if(e.reto?.k==='likes'&&!e.reto.fin){e.reto.n+=cantidad;if(e.reto.n>=e.reto.meta)cerrarReto()}if(Math.random()<.12||cantidad>=20)di('like',usuario);e.gas=lim(e.gas+cantidad*.35,0,100);e.aportes[usuario]=a+cantidad*.05;
   for(let i=0;i<Math.min(6,cantidad);i++)e.part.push({k:'cor',x:R(330,500),y:suelo+R(20,80),vx:R(-20,20),vy:R(-190,-110),t:0,d:1.6,c:pick(ROPA)})}
  else if(tipo==='regalo'&&REGALOS[regalo]){
   const r=REGALOS[regalo];e.aportes[usuario]=a+(gratis?1:6*cantidad);const que=regalo==='vaca'?'soltó '+ANIMAL[C.ani][0]:r.m;aviso(usuario,que,r.ok);if(!gratis)di(regalo,usuario);son(r.ok?'bien':'mal');
@@ -295,17 +359,18 @@ const decirNube=t=>{$('nubeMsg').textContent=t};
 const cielo=k=>{try{return localStorage.getItem('cielo-'+k)}catch{return null}}; // la cuenta y el PIN ya escritos en la página del cielo
 const cuentaLimpia=t=>String(t||'').trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i,'').replace(/^@/,'').split(/[/?]/)[0].toLowerCase();
 const nuevos=new Set;
+let viendoN=0;
 /* Bienvenida: todos los que entran al live suben al micro */
 let llegan=[],saludoT=0,vozT=0;const presentes=new Map; // quién entró y cuándo; TikTok no avisa cuando alguien se va
-const LUGARES=42;
+const LUGARES=42;const SALUDOS=['Hola, {u}. Recalculando el peso del micro.','{u} a bordo. Ya no hay espacio, pero entra.','Bienvenida para {u}. Comenta baila, y mira qué pasa.','Llegó {u}. Escribe tu color y te cambio la ropa.','{u} subió por la ventana. Nadie vio nada.','Hola, {u}. El pasaje es gratis, el susto también.'];
 function entra(quien){const nuevo=!presentes.has(quien);presentes.delete(quien);presentes.set(quien,reloj);if(presentes.size>400)presentes.delete(presentes.keys().next().value);
  if(nuevo&&!llegan.includes(quien)||e.est==='viaje'&&!e.pas.some(p=>p.n===quien)&&!llegan.includes(quien))llegan.push(quien)}
 function asiento(n){if(e.pas.length>=LUGARES&&!e.pas.some(p=>p.n===n)){const i=e.pas.findIndex(p=>!e.aportes[p.n]);if(i<0)return;e.pas.splice(i,1)}subir(n)} // lleno: cede su lugar quien subió primero y no participa
 function bienvenida(dt){saludoT-=dt;vozT-=dt;if(!llegan.length||saludoT>0||e.est==='fin')return;
- if(e.est==='voto'){if(V.gana!==null||dicho.t<dicho.d)return;const u=llegan.shift();saludoT=1;di('sube',u);return} // sube cuando arranque
+ if(e.est==='voto'){if(V.gana!==null||dicho.t<dicho.d)return;const g=llegan.splice(0,2);saludoT=1;gps(pick(SALUDOS),g.join(' y '),2);return} // sube cuando arranque
  const g=llegan.splice(0,Math.max(1,Math.ceil(llegan.length/3)));g.forEach(asiento);saludoT=2.2;
  const n=g.length,t=n===1?g[0]:n===2?g[0]+' y '+g[1]:g[0]+', '+g[1]+' y '+(n-2)+' más';
- aviso('¡Hola, '+t+'!',n===1?'Ya estás en el micro':'Ya están en el micro',1);if(vozT<=0&&dicho.t>=dicho.d){vozT=9;di('sube',g[0])}}
+ aviso('¡Hola, '+t+'!',n===1?'Ya estás en el micro':'Ya están en el micro',1);if(vozT<=0&&dicho.t>=dicho.d){vozT=7;if(Math.random()<.75)gps(pick(SALUDOS),g[0]+(n===2?' y '+g[1]:n>2?' y '+(n-1)+' más':''),2);else di('sube',g[0])}}
 function llega(m){
  if(m.k==='estado'){
   if(m.e==='pin'||m.e==='error'){nubeSi=false;nube?.close?.();motivo='Sin conexión con TikTok';estadoNube(false);$('entrada').hidden=false;if(m.e==='pin')$('pinCaja').hidden=false;$('avisoE').textContent=String(m.t).replace('Escribe el PIN que pusiste','Escriba el PIN que puso').replace('Escribe tu','Escriba su').replace('Espera unos','Espere unos');return}
@@ -313,7 +378,8 @@ function llega(m){
   const T={buscando:'Buscando su live',esperando:'Esperando su live',terminado:'El live terminó',usuario:'Esperando su live',bloqueo:'TikTok pidió esperar. Reintento solo',limite:'TikTok pidió esperar. Reintento solo',cortado:'Reconectando'};
   motivo=T[m.e]||'Reconectando';estadoNube(m.e==='vivo');decirNube(m.e==='vivo'?'Conectado con su live. Esperando al público.':motivo+'.'+(m.e==='usuario'?' TikTok no muestra ningún live en esta cuenta; si ya está en vivo, revise el usuario.':''));
   if(m.e==='vivo'&&!nubeN){cartel='¡Conectado al live!';cartelT=2.4}return}
- if(!m.u||!nubeOk&&!m.u)return;const quien=limpio(m.u.n),id=String(m.u.id);
+ if(m.k==='viendo'){viendoN=Math.max(0,+m.n||0);return}
+ if(!m.u)return;const quien=limpio(m.u.n),id=String(m.u.id);if(m.k!=='entra'){presentes.delete(quien);presentes.set(quien,reloj)}
  if(m.k==='comentario')evento({tipo:'comentario',usuario:quien,texto:String(m.t||'').slice(0,80)||'-'});
  else if(m.k==='like'){let n=lim(+m.n||1,1,300);while(n>0){evento({tipo:'like',usuario:quien,cantidad:Math.min(50,n)});n-=50}}
  else if(m.k==='regalo'){const n=lim(+m.n||1,1,99),v=Math.max(1,(+m.m||1)/n);evento({tipo:'regalo',usuario:quien,regalo:efecto(v),cantidad:Math.min(n,10)})}
@@ -340,7 +406,7 @@ function enchufar(){
 function aviso(u,m,ok){e.avisos.unshift({u,m,ok,t:0});e.avisos.length=Math.min(e.avisos.length,2)}
 function subir(n,col){
  const ya=e.pas.find(p=>p.n===n);if(ya){ya.tag=3;return}
- if(!col&&Object.keys(VIAJES).length<800)VIAJES[n]=(VIAJES[n]||0)+1;e.pas.push({n,v:col?0:VIAJES[n]||1,t:0,tag:3.5,piel:pick(PIEL),ropa:pick(ROPA),gorro:Math.random()*5|0,f:R(0,9),col});son('sube');
+ if(!col&&!e.fueron.has(n)&&Object.keys(VIAJES).length<800)VIAJES[n]=(VIAJES[n]||0)+1;e.fueron.add(n);e.pas.push({n,v:col?0:VIAJES[n]||1,t:0,tag:3.5,piel:pick(PIEL),ropa:pick(ROPA),gorro:Math.random()*5|0,f:R(0,9),col});son('sube');
 }
 // lugar de cada pasajero dentro del micro: ventanas, colgados y techo
 const SITIOS=[];
@@ -360,7 +426,7 @@ function cerrar(){
  if(e.est!=='voto'||V.gana!==null)return;const n=conteo(),m=Math.max(...n);V.gana=pick(n.map((v,i)=>i).filter(i=>n[i]===m&&i!==descansa));V.t=0;C=CIUDADES[V.gana];son('bien');di('gana',C.n);
 }
 function votoPaso(dt){
- V.t+=dt;if(V.gana!==null){if(V.t>4){const quienes=[...V.votos.keys()];descansa=V.gana;nuevo();e.gas=lim(e.gas+tanque,0,100);tanque=0;[...new Set([...espera,...cola.map(c=>c.usuario),...quienes,...[...presentes].reverse().filter(p=>reloj-p[1]<900).map(p=>p[0])])].slice(0,LUGARES-6).forEach(n=>subir(n));llegan=[];espera.clear();colaT=2;e.pas.forEach(p=>p.tag=R(0,3));dicho.d=0;di('nuevo')}return}
+ V.t+=dt;if(V.gana!==null){if(V.t>4){const quienes=[...V.votos.keys()];descansa=V.gana;nuevo();e.gas=lim(e.gas+tanque,0,100);tanque=0;[...new Set([...espera,...cola.map(c=>c.usuario),...quienes,...[...presentes].reverse().filter(p=>reloj-p[1]<900).map(p=>p[0])])].slice(0,viendoN?lim(Math.max(viendoN,quienes.length+espera.size),1,LUGARES-6):LUGARES-6).forEach(n=>subir(n));llegan=[];espera.clear();colaT=2;e.pas.forEach(p=>p.tag=R(0,3));dicho.d=0;di('nuevo')}return}
  const n=conteo(),m=Math.max(...n);if(m&&n[CIUDADES.indexOf(C)]<m)C=CIUDADES[n.indexOf(m)];
  if(V.t>+$('dura').value)cerrar();
 }
@@ -374,7 +440,10 @@ function publico(dt){
  sim+=dt*n;if(sim<.55)return;sim=0;
  const u=pick(NOMBRES)+(Math.random()<.35?(Math.random()*90+10|0):''),r=Math.random();
  const K=RUTAS[C.id];
- if(e.bif&&!e.bif.gana&&r<.45)evento({tipo:'comentario',usuario:u,texto:Math.random()<.55?'A':'B'});
+ if(e.reto&&!e.reto.fin&&r<.6){const k=e.reto.k;if(k==='likes')evento({tipo:'like',usuario:u,cantidad:R(5,16)|0});else evento({tipo:'comentario',usuario:u,texto:k==='agarra'?'ya':k==='juicio'?pick(['si','no']):k==='numero'?String(R(e.reto.lo,e.reto.hi+1)|0):Math.random()<.25?comun(e.reto.p[2]):'no sé'})}
+ else if(r>.6&&r<.68)evento({tipo:'comentario',usuario:u,texto:pick(Object.keys(GESTOS))});
+ else if(r>.68&&r<.72)evento({tipo:'comentario',usuario:u,texto:pick(['hola a todos','saludos a mi mamá','este micro va a explotar','jajaja qué risa'])});
+ else if(e.bif&&!e.bif.gana&&r<.45)evento({tipo:'comentario',usuario:u,texto:Math.random()<.55?'A':'B'});
  else if(r<.24)evento({tipo:'comentario',usuario:u,texto:'subo '+(Math.random()<.4?pick(Object.keys(COLORES)):'')});
  else if(r<.40)evento({tipo:'comentario',usuario:u,texto:pick(K.cosas)[0]});
  else if(r<.46)evento({tipo:'comentario',usuario:u,texto:pick(Object.keys(MOTIN))});
@@ -402,7 +471,7 @@ function paso(dt){
  if(e.vuelo>.3)ac-=6*e.sway+3*e.sv;
  if(e.turbo)ac-=1.1;
  e.sv+=ac*dt;e.sway+=e.sv*dt;
- for(const p of e.pas){p.t+=dt;p.tag-=dt}
+ for(const p of e.pas){p.t+=dt;p.tag-=dt;if(p.diceT>0)p.diceT-=dt;if(p.acc&&(p.acc.t-=dt)<=0)p.acc=null}salidas(dt);
  if(e.x>e.prox){ // peligros del camino
   const x=e.x+620,q=C.pel;let u=Math.random()*q.reduce((a,b)=>a+b),k=0;while(k<4&&(u-=q[k])>0)k++;
   if(k===0)e.pozos.push({x,w:44,d:14+14*dif});
@@ -482,7 +551,7 @@ let dicho={s:'',t:99,d:0,p:-1},ultCharla=0,ultima={},hablar=false,voces=[];
 // Grabaciones: [momento, inicio en segundos, duración, texto]
 const TOMAS=/*TOMAS*/[["sube", 0.0, 1.83, "¡Súbase, que hay campo!"], ["sube", 2.03, 3.05, "¡Bienvenido a bordo! Agárrese de donde pueda."], ["sube", 5.28, 3.47, "Al fondo hay lugar... bueno, había."], ["sube", 8.95, 2.47, "¡Hola, hola! El cinturón se lo debo."], ["sube", 11.62, 2.42, "¡Un pasito atrás, que sube más gente!"], ["nuevo", 14.24, 2.67, "¡Sale, sale, sale! ¿Quién se sube?"], ["nuevo", 17.11, 3.55, "¡Nuevo viaje! Comenten subo, que ya nos vamos."], ["like", 20.85, 3.34, "¡Gracias por los likes! Eso es gasolina pura."], ["like", 24.39, 3.53, "¡Eso, mi gente! Con esos likes llegamos lejos."], ["pueblo", 28.12, 3.34, "¡Llegamos! Y nadie creía en nosotros."], ["pueblo", 31.66, 3.82, "¡Parada! Bajen, estiren las piernas, y vuelvan a subir."], ["turbo", 35.68, 2.39, "¡Turbo! ¡Sujeten las gorras!"], ["turbo", 38.27, 3.71, "¡Gracias, gracias! ¡Agárrense, que esto vuela!"], ["llanta", 42.18, 3.16, "¡Llantas nuevas! Las otras eran de mi abuelo."], ["llanta", 45.54, 3.22, "¡Qué lujo! Ahora sí parecemos micro."], ["alas", 48.96, 2.91, "¡Señores pasajeros, estamos volando!"], ["alas", 52.07, 3.66, "¡Nos pusieron alas! Y yo sin licencia de piloto."], ["puente", 55.93, 3.82, "¡Puente nuevo! Alguien aquí sí trabaja."], ["puente", 59.95, 2.61, "¡Un puente! Pasen, pasen."], ["bache", 62.76, 1.82, "¿Quién le prestó la pala?"], ["bache", 64.78, 3.1, "¡Un bache! Muchas gracias, muy amable."], ["vuelco", 68.08, 3.79, "¡Nos volcamos! ¿Están todos bien? ¡Cuéntense!"], ["vuelco", 72.07, 3.99, "¡Yo dije que era imposible! ¡Otra vez, otra vez!"], ["vuelco", 76.26, 3.71, "¡Ay, mi micro! Todavía lo estoy pagando."], ["sin", 80.17, 3.36, "Hasta aquí llegamos. A empujar, mis amigos."], ["charla", 83.73, 4.25, "Si quiere viajar, comente subo. El pasaje es gratis."], ["charla", 88.18, 3.44, "¿Desde dónde nos ven hoy? Yo solo veo baches."], ["charla", 91.83, 4.42, "Este micro tiene aire acondicionado. Se llama ventana."], ["charla", 96.45, 3.31, "¿Falta mucho? No... bueno, sí."], ["charla", 99.96, 3.45, "Los del techo, saluden. Pero con una sola mano."], ["charla", 103.61, 3.46, "Yo conozco un atajo... bueno, conocía."], ["charla", 107.27, 1.91, "¿Hasta dónde creen que llegamos hoy?"], ["bif", 109.41, 2.65, "¿Por qué calle vamos? ¡Comenten A o B!"], ["bif", 112.58, 2.5, "¡Se nos divide el camino! ¿A o B?"], ["dobla", 115.3, 2.1, "¡Ustedes mandan! ¡Doblamos!"], ["dobla", 117.62, 2.65, "¡Por aquí es! Bueno, eso creo."], ["pedida", 120.44, 2.15, "¡Esa calle la pidió uno de ustedes!"], ["combo", 122.94, 2.25, "¡Combo! ¡Qué hambre me dio!"], ["motin", 125.34, 2.1, "¡Se amotinaron los pasajeros!"], ["charla", 127.56, 2.38, "¿Falta tu calle? ¡Escríbela y pasamos!"]];
 let banda=null,sonando=null,ultToma=-1;
-function callar(){try{sonando?.stop()}catch{}sonando=null}
+function callar(){if(rbA){rbA=null;try{RB.cancel()}catch{}}try{sonando?.stop()}catch{}sonando=null}
 function di(k,u=''){
  const p=PESO[k]??3;if(dicho.t<dicho.d&&p<=dicho.p&&p<4)return;ultCharla=0;
  const op=hablar&&banda?TOMAS.filter(t=>t[0]===k):[];
@@ -497,7 +566,7 @@ function di(k,u=''){
 function subtitulo(){
  if(dicho.t>=dicho.d||pausa)return;g.font=`900 20px ${TXT}`;const L=[''];for(const w of dicho.s.split(' ')){const n=(L.at(-1)+' '+w).trim();if(g.measureText(n).width>W-150&&L.at(-1))L.push(w);else L[L.length-1]=n}
  const n=dicho.u?22:0,h=26+n+L.length*26,y=suelo+(e.est==='voto'?70:64);poli('#fff6dc',62,y+4,76,y-18,96,y+4);rr(22,y,W-44,h,18,'#fff6dc');
- cir(56,y+h/2,20,'#19a7a0');cir(56,y+h/2+3,13,'#b06a3c');rr(41,y+h/2-14,30,9,4,'#e2362f');cir(53,y+h/2+2,1.8,'#20131f');cir(61,y+h/2+2,1.8,'#20131f');rr(49,y+h/2+6,16,4,2,'#20131f');const o=hablar?Math.abs(Math.sin(reloj*13))*4:2;rr(53,y+h/2+11,8,o+1,2,'#5b1020');
+ if(dicho.gps){cir(56,y+h/2,20,'#5b46b8');rr(43,y+h/2-9,26,21,6,'#e8ecf5');rr(47,y+h/2-4,18,9,4,'#2a1530');const z=Math.sin(reloj*12)>0?'#7ff0c4':'#ffc928';cir(52,y+h/2+.5,2.6,z);cir(60,y+h/2+.5,2.6,z);rr(54.5,y+h/2-16,3,7,1,'#e8ecf5');cir(56,y+h/2-16,3,'#ff5c8a')}else{cir(56,y+h/2,20,'#19a7a0');cir(56,y+h/2+3,13,'#b06a3c');rr(41,y+h/2-14,30,9,4,'#e2362f');cir(53,y+h/2+2,1.8,'#20131f');cir(61,y+h/2+2,1.8,'#20131f');rr(49,y+h/2+6,16,4,2,'#20131f');const o=hablar?Math.abs(Math.sin(reloj*13))*4:2;rr(53,y+h/2+11,8,o+1,2,'#5b1020');}
  if(n)txt(dicho.u,88,y+23,17,'#c4252f','left');
  L.forEach((s,i)=>txt(s,88,y+27+n+i*26,20,'#2a1530','left'));
 }
@@ -594,15 +663,17 @@ function persona(p,x,y,a=0,susto){
 }
 function etiqueta(s,x,y,c='#fff6dc',t=15){g.font=`900 ${t}px ${TXT}`;const w=g.measureText(s).width+14;x=lim(x,w/2+6,W-w/2-6);rr(x-w/2,y-t*.75,w,t*1.5,8,'#2a1530');txt(s,x,y+1,t,c);return[x,y,w]}
 function rueda(x,y,r=22){cir(x,y,r,'#20131f');cir(x,y,r*.55,'#f7e9c4');cir(x,y,r*.24,'#e2362f');g.strokeStyle='#20131f';g.lineWidth=2.5;const a=e.x/r;for(let i=0;i<3;i++){g.beginPath();g.moveTo(x+Math.cos(a+i*2.1)*r*.5,y+Math.sin(a+i*2.1)*r*.5);g.lineTo(x,y);g.stroke()}}
+const brinco=p=>!p.acc?0:p.acc.k==='salta'?Math.abs(Math.sin(reloj*7))*26:p.acc.k==='baila'?Math.abs(Math.sin(reloj*9))*9:0;
+function globo(n,s,x,y){g.font=`900 17px ${TXT}`;const a=g.measureText(s).width;g.font=`900 13px ${TXT}`;const w=Math.max(a,g.measureText(n).width)+22;x=lim(x,w/2+6,W-w/2-6);rr(x-w/2-2,y-23,w+4,43,13,'#2a1530');rr(x-w/2,y-21,w,39,11,'#fff');txt(n,x,y-10,13,'#c4252f');txt(s,x,y+7,17,'#2a1530')}
 function micro(vacio){ // origen: suelo, centro entre ruedas
  const susto=Math.abs(e.sway)>.38;
  if(e.vuelo>.05){const f=Math.sin(reloj*16)*.45;for(const s of[-1,1]){g.save();g.translate(-10,-70);g.rotate(f*s*.6-.35);g.globalAlpha=e.vuelo;for(let i=0;i<4;i++){g.fillStyle=i%2?'#fff':'#dff3f5';g.beginPath();g.ellipse(-30-i*20,-22-i*9,38,12,.5,0,7);g.fill()}g.restore()}}
- if(!vacio)e.pas.forEach((p,i)=>{const s=SITIOS[i];if(!s||s[2]==='v')return;const k=lim(p.t/.6,0,1),q=1-k;persona(p,s[0]-q*150,s[1]-Math.sin(k*Math.PI)*90+q*60+Math.sin(reloj*8+p.f)*1.4,s[2]==='c'?(s[0]<0?-.3:.3):-e.sway*.4,susto)});
+ if(!vacio)e.pas.forEach((p,i)=>{const s=SITIOS[i];if(!s||s[2]==='v')return;const k=lim(p.t/.6,0,1),q=1-k;persona(p,s[0]-q*150,s[1]-Math.sin(k*Math.PI)*90+q*60+Math.sin(reloj*8+p.f)*1.4-brinco(p),(s[2]==='c'?(s[0]<0?-.3:.3):-e.sway*.4)+(p.acc?.k==='baila'?Math.sin(reloj*9)*.35:p.acc?.k==='duerme'?.7:0),susto)});
  g.strokeStyle='#20131f';g.lineWidth=4;g.beginPath();g.moveTo(-104,-104);g.lineTo(-104,-114);g.lineTo(92,-114);g.lineTo(92,-104);g.stroke();
  const oro=e.oro>0&&(e.oro>4||reloj*6%2<1);rr(-118,-104,236,86,[16,34,12,10],oro?'#ffcf3a':'#e2362f');
  rr(-118,-56,236,38,[0,0,12,10],oro?'#d99a12':'#b71f33');rr(-118,-59,236,9,0,'#ffc928');rr(-118,-48,236,4,0,'#19a7a0');
  rr(-112,-101,214,7,5,'#ff7c61');
- for(let i=0;i<6;i++){const x=-101+i*30;rr(x,-90,26,28,6,'#20131f');rr(x+2,-88,22,24,5,'#bfeef0');const p=!vacio&&e.pas[i];if(p){g.save();g.beginPath();g.roundRect(x+2,-92,22,28,5);g.clip();cara(p,x+12,-72+24*(1-lim(p.t/.4,0,1)),1,susto);g.restore()}}
+ for(let i=0;i<6;i++){const x=-101+i*30;rr(x,-90,26,28,6,'#20131f');rr(x+2,-88,22,24,5,'#bfeef0');const p=!vacio&&e.pas[i];if(p){g.save();g.beginPath();g.roundRect(x+2,-92,22,28,5);g.clip();cara(p,x+12,-72-brinco(p)*.3+24*(1-lim(p.t/.4,0,1)),1,susto);g.restore()}}
  rr(82,-92,32,36,[4,20,4,4],'#20131f');rr(85,-89,26,30,[3,17,3,3],'#d8fbfa');
  g.fillStyle='#2a1530';cir(96,-74,8,'#b06a3c');rr(86,-84,20,6,3,'#19a7a0');cir(100,-74,1.6,'#20131f');rr(94,-70,9,3,1.5,'#20131f');
  txt(oro?e.dueno.toUpperCase().slice(0,16):'IMPOSIBLE',-2,-33,11,'#ffe9a8','center','400',TIT);
@@ -645,7 +716,7 @@ function cartasBif(yy){const b=e.bif;if(!b)return;const w=(W-58)/2,n=[0,0];for(c
  if(!b.gana){cir(W/2,yy+49,21,'#2a1530');txt(q,W/2,yy+51,21,'#ffc928','center','400',TIT)}}
 function motines(yy){const L=Object.entries(junta).filter(([k,j])=>reloj-j.t<6&&j.q.size<j.meta).slice(-2);L.forEach(([k,j],i)=>{const n=(k.startsWith('c:')?'Combo '+k.slice(2):k).toUpperCase().replace('CUNAPE','CUÑAPÉ').replace('SALTENA','SALTEÑA').replace('CASTANA','CASTAÑA')+' '+j.q.size+'/'+j.meta;const w=(W-58)/2,x=24+i*(w+10);rr(x,yy,w,28,14,'#2a1530');rr(x+3,yy+3,Math.max(22,(w-6)*j.q.size/j.meta),22,11,'#ff8b2c');txt(n,x+w/2,yy+15,15,'#fff')})}
 function barra(x,y,w,h,k,c){rr(x-3,y-3,w+6,h+6,h/2+3,'#2a1530');rr(x,y,w,h,h/2,'#7b6680');if(k>.02)rr(x,y,Math.max(h,w*k),h,h/2,c)}
-const LEMAS=()=>{const c=RUTAS[C.id].cosas,k=c[(reloj/16|0)%c.length];return['GRATIS: comenta SUBO y tu color','Comenta '+nomCosa(k[0]).toUpperCase()+' '+k[1]+' y arma el combo','¿Falta tu calle? Escribe: calle y su nombre','Comenta IZQUIERDA o DERECHA para salvarlo','Entre varios: BACHE, LLUVIA, PUENTE, TURBO','Tus likes cargan gasolina','Hack: 1 moneda turbo, 299 micro de oro']};
+const LEMAS=()=>{const c=RUTAS[C.id].cosas,k=c[(reloj/16|0)%c.length];return['GRATIS: comenta BAILA, SALTA o CANTA','Escribe algo y sale sobre tu pasajero','Comenta SUBO y tu color de ropa','Comenta '+nomCosa(k[0]).toUpperCase()+' '+k[1]+' y arma el combo','¿Falta tu calle? Escribe: calle y su nombre','Comenta IZQUIERDA o DERECHA para salvarlo','Entre varios: BACHE, LLUVIA, PUENTE, TURBO','Tus likes cargan gasolina','Hack: 1 moneda turbo, 299 micro de oro']};
 const nomCosa=k=>({cunape:'cuñapé',saltena:'salteña',castana:'castaña',teleferico:'teleférico',achachairu:'achachairú',acai:'asaí'})[k]||k;
 function cabeT(s,x,y,t,max){g.font=`900 ${t}px ${TXT}`;const w=g.measureText(s).width;txt(s,x,y,w>max?t*max/w:t,'#fff')}
 function hud(){
@@ -657,7 +728,7 @@ function hud(){
  const yb=y+92;txt('Gasolina',26,yb,16,'#fff','left','900',TXT,'#2a1530');barra(108,yb-9,166,18,e.gas/100,e.gas<22?(Math.sin(reloj*12)>0?'#fff':'#e2362f'):'#ffc928');
  txt('Equilibrio',300,yb,16,'#fff','left','900',TXT,'#2a1530');barra(390,yb-9,W-416,18,0,'');const c=390+(W-416)/2,s=lim(e.sway/.82,-1,1);cir(c+s*((W-416)/2-9),yb,11,Math.abs(s)>.55?'#e2362f':'#7ff0c4');
  rr(24,yb+26,W-48,36,18,'#e2362f');{const L=LEMAS();cabeT(L[(reloj/4|0)%L.length],W/2,yb+45,18,W-76)}
- const yc=yb+76;cartasBif(yc);const ym=yc+(e.bif?112:0);motines(ym);
+ const yc=yb+76;cartasBif(yc);cartaReto(yc);const ym=yc+(e.bif||e.reto?112:0);motines(ym);
  e.avisos.forEach((a,i)=>{const k=lim(a.t*5,0,1)*lim((4-a.t)*3,0,1);if(k<=0)return;g.globalAlpha=k;const yy=ym+58+i*50;rr(24,yy-20,W-48,42,12,a.ok?'#7ff0c4':'#ffb098');cir(48,yy+1,11,a.ok?'#0f8f75':'#e2362f');g.strokeStyle='#fff';g.lineWidth=3.5;g.beginPath();if(a.ok){g.moveTo(42,yy+1);g.lineTo(47,yy+6);g.lineTo(54,yy-4)}else{g.moveTo(44,yy-3);g.lineTo(52,yy+5);g.moveTo(52,yy-3);g.lineTo(44,yy+5)}g.stroke();
   let t=18;const st=a.u+' '+a.m;g.font=`900 ${t}px ${TXT}`;const w=g.measureText(st).width;if(w>W-125)t*=(W-125)/w;txt(st,68,yy+2,t,'#2a1530','left');g.globalAlpha=1});
 }
@@ -697,7 +768,8 @@ function dibujar(){
   const m=g.getTransform();g.restore();
   // etiquetas con nombre, siempre derechas
   const vis=e.pas.map((p,i)=>[p,SITIOS[i]]).filter(a=>a[1]),turno=(reloj/2.2|0);const l=vis.filter(([p],i)=>p.tag>0||(i+turno)%Math.max(5,vis.length/3|0)===0).slice(-5),usadas=[];
-  for(const[p,s]of l){const X=(m.a*s[0]+m.c*(s[1]-26)+m.e)/S;let Y=(m.b*s[0]+m.d*(s[1]-26)+m.f)/S;while(usadas.some(u=>Math.abs(u-Y)<24))Y-=6;usadas.push(Y);etiqueta(p.v>1?p.n+' · viaje '+p.v:p.n,X,Y,p.tag>0?'#ffc928':'#fff6dc',p.tag>0?17:15)}
+  for(const[p,s]of l){const X=(m.a*s[0]+m.c*(s[1]-26)+m.e)/S;let Y=(m.b*s[0]+m.d*(s[1]-26)+m.f)/S;while(usadas.some(u=>Math.abs(u-Y)<24))Y-=6;usadas.push(Y);const nm=(e.rey===p.n?'👑 ':'')+(p.v>1&&!p.dice?p.n+' · viaje '+p.v:p.n);if(p.diceT>0){Y-=6;globo(p.n,p.dice,X,Y);usadas[usadas.length-1]=Y-12;usadas.push(Y+8)}else etiqueta((p.acc&&p.acc.s!=='👑'?p.acc.s+' ':'')+nm,X,Y,p.tag>0?'#ffc928':'#fff6dc',p.tag>0?17:15)}
+  for(const c of e.caen){persona(c.p,c.x,c.y,c.a,1);etiqueta(c.p.n,c.x,c.y-34,'#ffb098',16)}
  }else{
   g.save();g.translate(CX,suelo-alto(e.x)-50+e.by);g.rotate(e.br);g.translate(0,50);g.scale(esc,esc);micro(true);rueda(-RUEDA,-18);rueda(RUEDA,-18);g.restore();
   e.pas.forEach(p=>persona(p,p.fx,p.fy-14,p.a,1));const L=e.pas.slice(-14);if(e.finT<6)L.forEach(p=>etiqueta(p.n,p.fx,p.fy-44,'#ffc928',14));
@@ -708,7 +780,7 @@ function dibujar(){
  if(e.lluvia){g.fillStyle='rgba(25,30,80,.28)';g.fillRect(0,0,W,H);g.strokeStyle='rgba(220,245,255,.75)';g.lineWidth=2.5;g.beginPath();for(let i=0;i<70;i++){const x=(i*83+reloj*-160)%W,y=(i*137+reloj*1100)%H;g.moveTo((x+W)%W,y);g.lineTo((x+W)%W-7,y+24)}g.stroke()}
  if(e.turbo){g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=4;g.beginPath();for(let i=0;i<9;i++){const x=W-(i*131+reloj*1500)%(W+200),y=suelo-300+i*37;g.moveTo(x,y);g.lineTo(x+90,y)}g.stroke()}
  g.restore();if(e.est==='voto'){pantallaVoto();subtitulo()}else{hud();subtitulo()}
- if(cartelT>0&&e.est==='viaje')cabe(cartel,W/2,suelo-300,40,W-50,'#ffc928','#2a1530');
+ if(cartelT>0&&e.est==='viaje'&&!e.reto&&!e.bif)cabe(cartel,W/2,suelo-300,40,W-50,'#ffc928','#2a1530');
  if(e.est==='viaje'&&e.gas<=0){cabe('¡Sin gasolina!',W/2,suelo-330,46,W-60,'#fff','#e2362f');cabe('Den likes: '+Math.max(0,Math.ceil(10-e.sinGas)),W/2,suelo-280,34,W-60,'#ffc928','#2a1530')}
  if(e.est==='fin')resultado();
  if(pausa){g.fillStyle='rgba(42,21,48,.6)';g.fillRect(0,0,W,H);cabe('En pausa',W/2,H/2,54,W-80,'#fff','#2a1530')}
@@ -727,7 +799,7 @@ function resultado(){
 
 /* ---------- Ciclo ---------- */
 function avanzar(dt){
- reloj+=dt;cartelT-=dt;animar(dt);bienvenida(dt);e.shake*=Math.pow(.05,dt);
+ reloj+=dt;cartelT-=dt;animar(dt);bienvenida(dt);gpsPaso();e.shake*=Math.pow(.05,dt);
  if(e.est==='voto'){publico(dt);votoPaso(dt)}else if(e.est==='viaje'){if(cola.length&&(colaT-=dt)<=0){colaT=2.5;evento(cola.shift())}publico(dt);for(let i=0;i<2&&e.est==='viaje';i++)paso(dt/2)}else finPaso(dt);
  for(const p of e.part){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}e.part=e.part.filter(p=>p.t<p.d);
  for(const a of e.avisos)a.t+=dt;
@@ -749,8 +821,8 @@ $('usuario').value=leer('usuario')||cielo('cuenta')||'';
 $('cambiar').onclick=()=>{$('entrada').hidden=false};
 $('demo').onclick=()=>{$('entrada').hidden=true};
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();const u=cuentaLimpia($('usuario').value);if(!/^[a-z0-9._]{2,30}$/.test(u)){$('avisoE').textContent='Escriba su usuario de TikTok, sin espacios.';return}
- guardar('usuario',u);$('avisoE').textContent='';$('entrada').hidden=true;const v=nube;nube=null;v?.close?.();nubeSi=true;nubeN=golpes=0;nuevos.clear();presentes.clear();llegan=[];motivo='Buscando su live';decirNube('Buscando su live.');
- if(mudo)$('sonido').click();if(!hablar)$('voz').click();empezarVivo();subirNube()};
+ guardar('usuario',u);$('avisoE').textContent='';$('entrada').hidden=true;const v=nube;nube=null;v?.close?.();nubeSi=true;nubeN=golpes=0;nuevos.clear();presentes.clear();llegan=[];viendoN=0;motivo='Buscando su live';decirNube('Buscando su live.');
+ if(mudo)$('sonido').click();if(!hablar)$('voz').click();try{RB?.getVoices();RB?.speak(new SpeechSynthesisUtterance('Hola'))}catch{}empezarVivo();subirNube()};
 const verPanel=v=>{$('panel').classList.toggle('on',v);$('abrir').style.display=v?'none':''};
 const completa=()=>{try{const a=document.documentElement;if(!document.fullscreenElement)a.requestFullscreen?.({navigationUI:'hide'})?.then(()=>screen.orientation?.lock?.('portrait')).catch(()=>{})}catch{}};
 $('fin').onclick=()=>{$('app').classList.remove('vivo');estadoNube(nubeOk);verPanel(true);if(!pausa)$('pausa').click();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
