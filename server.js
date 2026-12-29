@@ -7,13 +7,13 @@ import { WebSocketServer } from 'ws';
 import { Sala } from './sala.js';
 
 const FOTOS = /(^|\.)(tiktokcdn(-[a-z]+)?\.com|ibyteimg\.com|byteimg\.com|muscdn\.com)$/i;
-const SUELTOS = { '/manifest.webmanifest': 'application/manifest+json', '/icono-180.png': 'image/png', '/icono-192.png': 'image/png', '/icono-512.png': 'image/png' };
+const SUELTOS = { '/manifest.webmanifest': 'application/manifest+json', '/icono-180.png': 'image/png', '/icono-192.png': 'image/png', '/icono-512.png': 'image/png', '/micro.webmanifest': 'application/manifest+json', '/micro-180.png': 'image/png', '/micro-192.png': 'image/png', '/micro-512.png': 'image/png' };
 const igual = (a, b) => { const h = x => createHash('sha256').update(String(x)).digest(); return timingSafeEqual(h(a), h(b)); };
 export const usuarioLimpio = s => { const m = String(s || '').trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i, '').replace(/^@/, '').split(/[/?]/)[0].toLowerCase(); return /^[a-z0-9._]{2,30}$/.test(m) ? m : ''; };
 
 export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 3, gracia = 60000, sala = {} }) {
   const pasadas = []; // resúmenes de las últimas conexiones cerradas
-  const salas = new Map(), intentos = new Map(), html = readFile(new URL('./public/index.html', import.meta.url));
+  const salas = new Map(), intentos = new Map(), html = readFile(new URL('./public/index.html', import.meta.url)), micro = readFile(new URL('./public/micro.html', import.meta.url));
   const http = createServer(async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/salud') { r.end('ok'); return; }
@@ -23,9 +23,10 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);
     const suelto = SUELTOS[u.pathname];
     if (suelto) { r.writeHead(200, { 'content-type': suelto, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' }); r.end(await readFile(new URL('./public' + u.pathname, import.meta.url))); return; }
-    if (u.pathname !== '/' && u.pathname !== '/index.html') { r.writeHead(404); r.end(); return; }
+    const esMicro = /^\/micro\/?$/.test(u.pathname);
+    if (!esMicro && u.pathname !== '/' && u.pathname !== '/index.html') { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
-    r.end(await html);
+    r.end(await (esMicro ? micro : html));
   });
   // Respaldo para las fotos que el navegador no pueda abrir directo; solo acepta los servidores de fotos de TikTok.
   async function foto(s, r) {
