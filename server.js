@@ -21,6 +21,7 @@ export function iniciar({ puerto = 3000, crear, pin = '', fijo = '', maxSalas = 
     if (u.pathname === '/sigo') { r.writeHead(204); r.end(); return; }
     if (u.pathname === '/flujo' && q.method === 'POST') return flujo(q, r);
     if (u.pathname === '/foto') return foto(u.searchParams.get('u'), r);
+    if (u.pathname === '/micro-voz.js') { r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'content-encoding': 'gzip', 'cache-control': 'public, max-age=86400' }); r.end(await readFile(new URL('./public/micro-voz.js.gz', import.meta.url))); return; }
     const suelto = SUELTOS[u.pathname];
     if (suelto) { r.writeHead(200, { 'content-type': suelto, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' }); r.end(await readFile(new URL('./public' + u.pathname, import.meta.url))); return; }
     const esMicro = /^\/micro\/?$/.test(u.pathname);

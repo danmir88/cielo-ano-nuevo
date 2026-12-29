@@ -278,14 +278,18 @@ function salidas(dt){ // TikTok no avisa quién se va: se compara con cuántos e
  if(e.t<e.proxBaja)return;e.proxBaja=e.t+5;if(+$('auto').value||!presentes.size)return;
  const L=e.pas.filter(p=>!p.col&&reloj-(presentes.get(p.n)??-999)>(viendoN?75:300)).sort((a,b)=>(presentes.get(a.n)||0)-(presentes.get(b.n)||0));
  if(L.length&&e.pas.length>1&&(!viendoN||e.pas.filter(p=>!p.col).length>viendoN)){const p=L[0];presentes.delete(p.n);bajar(p);aviso(p.n,'se bajó en la esquina',1);if(Math.random()<.4)gps('{u} se bajó. Ni se despidió.',p.n,1)}}
-/* GPS: voz de robot gratuita del celular */
-const RB=window.speechSynthesis;let gpsCola=null,rbA=null;
+/* GPS: voz de robot gratuita */
+let gpsCola=null;
 const oral=n=>String(n||'').replace(/[^\p{L} ]/gu,' ').replace(/\s+/g,' ').trim()||'alguien';
 function gps(s,u='',p=3){
  if(dicho.t<dicho.d&&dicho.p>=p){if(p>1)gpsCola=[s,u,p,reloj];return}
- callar();const v=s.replaceAll('{u}',u);dicho={s:v,t:0,d:1.4+v.length*.075,p,u:'GPS',gps:1};ultCharla=0;if(!RB||!hablar)return;
- const h=rbA=new SpeechSynthesisUtterance(s.replaceAll('{u}',oral(u))),l=RB.getVoices().filter(v=>/^es/i.test(v.lang)),z=l.find(v=>/(BO|MX|US|419|AR|CO|PE)/i.test(v.lang.slice(2)))||l[0];if(z)h.voice=z;h.lang=z?z.lang.replace('_','-'):'es-MX';h.rate=1.08;h.pitch=.7;h.volume=1;
- const d=dicho;h.onend=()=>{if(dicho===d)d.d=Math.min(d.d,d.t+.3)};RB.speak(h)}
+ callar();const v=s.replaceAll('{u}',u),d=dicho={s:v,t:0,d:1.4+v.length*.075,p,u:'GPS',gps:1};ultCharla=0;if(!hablar||!ac||!robot)return;
+ const id=++robotN;robotPide={id,d};robot.postMessage({id,s:s.replaceAll('{u}',oral(u)),o:{speed:148,pitch:28,amplitude:100,wordgap:1}})}
+/* La voz del robot se fabrica en la página y sale por el mismo camino que el chofer: así también se oye en el live */
+let robot=null,robotN=0,robotPide=null;
+function prendeRobot(){if(robot)return;try{robot=new Worker('/micro-voz.js');robot.onerror=()=>{robot=null};robot.onmessage=async ev=>{const{id,b}=ev.data,p=robotPide;if(!b||!p||p.id!==id||dicho!==p.d||!ac||!hablar)return;
+ try{const a=await ac.decodeAudioData(b);if(dicho!==p.d||dicho.t>4)return;const n=ac.createBufferSource(),v=ac.createGain(),h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=180;v.gain.value=1.5;n.buffer=a;n.connect(h).connect(v).connect(salida());n.start();sonando=n;dicho.d=dicho.t+a.duration+.35;robotSuena++}catch{}}}catch{robot=null}}
+let robotSuena=0;
 function gpsPaso(){if(gpsCola&&dicho.t>=dicho.d){const[s,u,p,t]=gpsCola;gpsCola=null;if(reloj-t<6)gps(s,u,p)}}
 /* Bifurcación: cada tanto el público elige la siguiente calle */
 function abrirBif(){
@@ -551,7 +555,7 @@ let dicho={s:'',t:99,d:0,p:-1},ultCharla=0,ultima={},hablar=false,voces=[];
 // Grabaciones: [momento, inicio en segundos, duración, texto]
 const TOMAS=/*TOMAS*/[["sube", 0.0, 1.83, "¡Súbase, que hay campo!"], ["sube", 2.03, 3.05, "¡Bienvenido a bordo! Agárrese de donde pueda."], ["sube", 5.28, 3.47, "Al fondo hay lugar... bueno, había."], ["sube", 8.95, 2.47, "¡Hola, hola! El cinturón se lo debo."], ["sube", 11.62, 2.42, "¡Un pasito atrás, que sube más gente!"], ["nuevo", 14.24, 2.67, "¡Sale, sale, sale! ¿Quién se sube?"], ["nuevo", 17.11, 3.55, "¡Nuevo viaje! Comenten subo, que ya nos vamos."], ["like", 20.85, 3.34, "¡Gracias por los likes! Eso es gasolina pura."], ["like", 24.39, 3.53, "¡Eso, mi gente! Con esos likes llegamos lejos."], ["pueblo", 28.12, 3.34, "¡Llegamos! Y nadie creía en nosotros."], ["pueblo", 31.66, 3.82, "¡Parada! Bajen, estiren las piernas, y vuelvan a subir."], ["turbo", 35.68, 2.39, "¡Turbo! ¡Sujeten las gorras!"], ["turbo", 38.27, 3.71, "¡Gracias, gracias! ¡Agárrense, que esto vuela!"], ["llanta", 42.18, 3.16, "¡Llantas nuevas! Las otras eran de mi abuelo."], ["llanta", 45.54, 3.22, "¡Qué lujo! Ahora sí parecemos micro."], ["alas", 48.96, 2.91, "¡Señores pasajeros, estamos volando!"], ["alas", 52.07, 3.66, "¡Nos pusieron alas! Y yo sin licencia de piloto."], ["puente", 55.93, 3.82, "¡Puente nuevo! Alguien aquí sí trabaja."], ["puente", 59.95, 2.61, "¡Un puente! Pasen, pasen."], ["bache", 62.76, 1.82, "¿Quién le prestó la pala?"], ["bache", 64.78, 3.1, "¡Un bache! Muchas gracias, muy amable."], ["vuelco", 68.08, 3.79, "¡Nos volcamos! ¿Están todos bien? ¡Cuéntense!"], ["vuelco", 72.07, 3.99, "¡Yo dije que era imposible! ¡Otra vez, otra vez!"], ["vuelco", 76.26, 3.71, "¡Ay, mi micro! Todavía lo estoy pagando."], ["sin", 80.17, 3.36, "Hasta aquí llegamos. A empujar, mis amigos."], ["charla", 83.73, 4.25, "Si quiere viajar, comente subo. El pasaje es gratis."], ["charla", 88.18, 3.44, "¿Desde dónde nos ven hoy? Yo solo veo baches."], ["charla", 91.83, 4.42, "Este micro tiene aire acondicionado. Se llama ventana."], ["charla", 96.45, 3.31, "¿Falta mucho? No... bueno, sí."], ["charla", 99.96, 3.45, "Los del techo, saluden. Pero con una sola mano."], ["charla", 103.61, 3.46, "Yo conozco un atajo... bueno, conocía."], ["charla", 107.27, 1.91, "¿Hasta dónde creen que llegamos hoy?"], ["bif", 109.41, 2.65, "¿Por qué calle vamos? ¡Comenten A o B!"], ["bif", 112.58, 2.5, "¡Se nos divide el camino! ¿A o B?"], ["dobla", 115.3, 2.1, "¡Ustedes mandan! ¡Doblamos!"], ["dobla", 117.62, 2.65, "¡Por aquí es! Bueno, eso creo."], ["pedida", 120.44, 2.15, "¡Esa calle la pidió uno de ustedes!"], ["combo", 122.94, 2.25, "¡Combo! ¡Qué hambre me dio!"], ["motin", 125.34, 2.1, "¡Se amotinaron los pasajeros!"], ["charla", 127.56, 2.38, "¿Falta tu calle? ¡Escríbela y pasamos!"]];
 let banda=null,sonando=null,ultToma=-1;
-function callar(){if(rbA){rbA=null;try{RB.cancel()}catch{}}try{sonando?.stop()}catch{}sonando=null}
+function callar(){robotPide=null;try{sonando?.stop()}catch{}sonando=null}
 function di(k,u=''){
  const p=PESO[k]??3;if(dicho.t<dicho.d&&p<=dicho.p&&p<4)return;ultCharla=0;
  const op=hablar&&banda?TOMAS.filter(t=>t[0]===k):[];
@@ -806,7 +810,7 @@ function avanzar(dt){
 }
 let ult=0;
 function cuadro(t){const dt=Math.min(.04,(t-ult)/1000||0);ult=t;if(!pausa)avanzar(dt);dibujar();requestAnimationFrame(cuadro)}
-window.microPrueba={dicho:()=>dicho,V,CIUDADES,ciudad:i=>{C=CIUDADES[i];pv=null;nuevo()},votacion,avanzar,dibujar,evento,estado:()=>e,nuevo,pausar:v=>pausa=v};
+window.microPrueba={gps,robot:()=>robotSuena,dicho:()=>dicho,V,CIUDADES,ciudad:i=>{C=CIUDADES[i];pv=null;nuevo()},votacion,avanzar,dibujar,evento,estado:()=>e,nuevo,pausar:v=>pausa=v};
 
 /* ---------- Controles ---------- */
 function bocina(){const v=e.vacas.find(v=>v.s&&v.t>0);if(v){v.t-=1.3;son('bocina');return true}}
@@ -822,7 +826,7 @@ $('cambiar').onclick=()=>{$('entrada').hidden=false};
 $('demo').onclick=()=>{$('entrada').hidden=true};
 $('fEntrada').onsubmit=ev=>{ev.preventDefault();const u=cuentaLimpia($('usuario').value);if(!/^[a-z0-9._]{2,30}$/.test(u)){$('avisoE').textContent='Escriba su usuario de TikTok, sin espacios.';return}
  guardar('usuario',u);$('avisoE').textContent='';$('entrada').hidden=true;const v=nube;nube=null;v?.close?.();nubeSi=true;nubeN=golpes=0;nuevos.clear();presentes.clear();llegan=[];viendoN=0;motivo='Buscando su live';decirNube('Buscando su live.');
- if(mudo)$('sonido').click();if(!hablar)$('voz').click();try{RB?.getVoices();RB?.speak(new SpeechSynthesisUtterance('Hola'))}catch{}empezarVivo();subirNube()};
+ if(mudo)$('sonido').click();if(!hablar)$('voz').click();empezarVivo();subirNube()};
 const verPanel=v=>{$('panel').classList.toggle('on',v);$('abrir').style.display=v?'none':''};
 const completa=()=>{try{const a=document.documentElement;if(!document.fullscreenElement)a.requestFullscreen?.({navigationUI:'hide'})?.then(()=>screen.orientation?.lock?.('portrait')).catch(()=>{})}catch{}};
 $('fin').onclick=()=>{$('app').classList.remove('vivo');estadoNube(nubeOk);verPanel(true);if(!pausa)$('pausa').click();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
@@ -841,21 +845,28 @@ $('pausa').onclick=()=>{pausa=!pausa;if(pausa)callar();$('pausa').textContent=pa
 /* Sonido en el iPhone: TikTok puede quitarle el audio a la página al abrir o apagar el micrófono. Aquí se recupera solo. */
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 let sospecha=false;
-const nuevoAudio=()=>{const v=ac;sonando=null;ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();v?.close?.().catch(()=>{})};
+const nuevoAudio=()=>{const v=ac;sonando=null;ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();v?.close?.().catch(()=>{});vivoSiempre()};
+function vivoSiempre(){try{const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=40;q.gain.value=.0004;o.connect(q).connect(ac.destination);o.start()}catch{}} // hilo casi inaudible: el iPhone no da el audio por terminado entre una frase y otra
+let horaA=-1,fallas=0,sinRobot=0;
 function revive(fuerte){if(!ac||mudo&&!hablar)return;if(ac.state!=='running')ac.resume().catch(()=>{});else if(fuerte){sospecha=false;const a=ac;a.suspend().then(()=>a.resume()).catch(()=>{})}}
-setInterval(()=>{if(ac&&ac.state!=='running'){sospecha=true;revive()}},1500);
+setInterval(()=>{ // guardia del sonido
+ if(!ac)return;if(hablar&&!robot&&++sinRobot%7===1)prendeRobot();const quieto=ac.state!=='running'||ac.currentTime===horaA;horaA=ac.currentTime;
+ if(!quieto){if(fallas>2)estadoNube(nubeOk);fallas=0;return}
+ fallas++;sospecha=true;if(ac.state!=='running')ac.resume().catch(()=>{});else{const a=ac;a.suspend().then(()=>a.resume()).catch(()=>{})}
+ if(fallas>2&&!document.hidden&&$('app').classList.contains('vivo')){$('alerta').textContent='Toca la pantalla para el sonido';$('alerta').hidden=false}
+},1500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)sospecha=true;else setTimeout(()=>revive(true),400)});
 addEventListener('focus',()=>{sospecha=true});
 try{navigator.audioSession?.addEventListener?.('statechange',()=>{sospecha=true;revive()})}catch{}
 addEventListener('pointerup',ev=>{if(ev.target.id==='sonido'||ev.target.id==='voz')return;if(sospecha&&ac&&!(mudo&&!hablar)){sospecha=false;nuevoAudio()}else revive()}); // un toque estrena el audio si pudo quedar mudo
-$('sonido').onclick=()=>{mudo=!mudo;if(!mudo||!ac)nuevoAudio();$('sonido').textContent=mudo?'Activar sonido':'Silenciar';$('sonido').setAttribute('aria-pressed',!mudo);son('bien')};
+$('sonido').onclick=()=>{mudo=false;nuevoAudio();$('sonido').textContent='Reactivar sonido';son('bien');if(!hablar)$('voz').click()}; // nunca apaga: solo enciende o repara
 $('otra').onclick=votacion;$('voto').innerHTML=CIUDADES.map((c,i)=>`<option value="${i+1}">${i+1}. ${c.n}</option>`).join('');$('votar').onclick=()=>votarPor(yo(),$('voto').value);$('salir').onclick=cerrar;
 $('voz').onclick=async()=>{
  const m=$('vozMsg'),b=$('voz');
- if(hablar){hablar=false;callar();b.textContent='Activar voz del chofer';b.setAttribute('aria-pressed',false);return}
+ if(hablar)return;
  ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
  if(!banda){b.disabled=true;b.textContent='Cargando la voz';try{banda=await ac.decodeAudioData(Uint8Array.from(atob($('vozdatos').textContent.trim()),c=>c.charCodeAt(0)).buffer)}catch{m.textContent='No se pudo cargar la voz. Revise su conexión y toque de nuevo.'}b.disabled=false}
- hablar=!!banda;b.textContent=hablar?'Silenciar al chofer':'Activar voz del chofer';b.setAttribute('aria-pressed',hablar);
+ hablar=true;prendeRobot();b.textContent='Voces encendidas';b.setAttribute('aria-pressed',true);
  if(hablar){m.textContent='Voz generada con inteligencia artificial en elevenlabs.io';dicho.d=0;di('nuevo')}};
 $('borrar').onclick=()=>{record=0;for(const c of CIUDADES)guardar('record-'+c.id,0)};
 $('abrir').onclick=()=>{$('panel').classList.add('on');$('abrir').style.display='none'};

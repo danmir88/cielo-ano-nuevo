@@ -27,3 +27,4 @@ LICENCIA
 Usa tiktok-live-connector 2.6.0 (AGPL-3.0). Si ofreces esta página a otras personas,
 esa licencia pide compartir también el código fuente.
 No es un producto oficial de TikTok.
+La voz de robot del micro usa meSpeak 2.0.2 (basado en eSpeak, licencia GPL).
