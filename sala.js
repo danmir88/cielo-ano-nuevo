@@ -4,7 +4,8 @@ import { Traductor } from './traductor.js';
 const EVENTOS = { chat: 'comentario', gift: 'regalo', like: 'like', member: 'entra', follow: 'sigue', share: 'comparte', roomUser: 'viendo' };
 const TEXTO = {
   buscando: 'Buscando el live…', esperando: 'Todavía no estás en vivo. Me conecto solo cuando empieces.', vivo: 'Conectado al live',
-  cortado: 'Se cortó. Reconectando…', limite: 'Demasiados intentos seguidos. Reintento en un momento.', usuario: 'No encuentro esa cuenta. Revisa el usuario.',
+  cortado: 'Se cortó. Reconectando…', limite: 'Demasiados intentos seguidos. Reintento en un momento.', usuario: 'TikTok no muestra ningún live en esta cuenta. Me conecto solo cuando empieces. Si ya estás en vivo, revisa que el usuario esté bien escrito.',
+  bloqueo: 'TikTok no me dejó revisar tu live esta vez. Reintento solo, no toques nada.',
   terminado: 'El live terminó. Si empiezas otro, me conecto solo.'
 };
 
@@ -26,7 +27,7 @@ export class Sala {
   }
   async conectar() {
     if (!this.viva) return; clearTimeout(this.reloj);
-    if (this.estado !== 'esperando' && this.estado !== 'terminado') this.poner('buscando');
+    if (!['esperando', 'terminado', 'usuario', 'bloqueo'].includes(this.estado)) this.poner('buscando');
     const con = this.con = this.crear(this.usuario);
     const mia = f => (...a) => { if (this.con === con && this.viva) f(...a); };
     for (const [ev, tipo] of Object.entries(EVENTOS)) con.on(ev, mia(d => { this.ultimo = Date.now(); this.cuenta[ev] = (this.cuenta[ev] || 0) + 1; try { this.trad.mensaje(tipo, d); } catch (x) { console.error('mensaje', ev, x.message); } }));
@@ -45,14 +46,15 @@ export class Sala {
     const s = `${x?.name || ''} ${x?.constructor?.name || ''} ${x?.message || ''}`;
     if (/Offline|isn't online|not online|not live|no longer live/i.test(s)) return 'esperando';
     if (/RateLimit|rate limit|429/i.test(s)) return 'limite';
-    if (/InvalidUniqueId|not found|19881007/i.test(s)) return 'usuario';
+    if (/InvalidUniqueId|not found|19881007/i.test(s)) return 'usuario'; // también sale cuando la cuenta nunca hizo un live
+    if (/Room ID from all sources|blocked|403/i.test(s)) return 'bloqueo';
     return 'cortado';
   }
   caida(e, x) {
     const con = this.con; this.con = null; Promise.resolve(con?.disconnect?.()).catch(() => {});
     if (x) { this.detalle = e === 'esperando' ? '' : this.limpio(x); this.anotar(this.limpio(x)); console.log(e, this.limpio(x)); }
     this.poner(e); this.fallos++;
-    const s = e === 'esperando' || e === 'terminado' ? this.esperaOffline : e === 'limite' ? 60000 : e === 'usuario' ? 60000 : Math.min(30000, this.base * 2 ** Math.min(4, this.fallos - 1));
+    const s = e === 'esperando' || e === 'terminado' ? this.esperaOffline : e === 'limite' ? 60000 : e === 'usuario' ? this.esperaOffline : e === 'bloqueo' ? Math.min(60000, 15000 * this.fallos) : Math.min(30000, this.base * 2 ** Math.min(4, this.fallos - 1));
     clearTimeout(this.reloj); this.reloj = setTimeout(() => this.conectar(), s);
   }
   cerrar() { this.viva = false; clearTimeout(this.reloj); clearInterval(this.pulso); const c = this.con; this.con = null; Promise.resolve(c?.disconnect?.()).catch(() => {}); }
