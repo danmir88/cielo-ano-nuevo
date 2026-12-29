@@ -430,7 +430,11 @@ function finPaso(dt){
 
 /* ---------- Sonido ---------- */
 let ac=null,mudo=true;
-function nota(f,d,t='square',v=.05,f2){if(!ac||mudo)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a).connect(ac.destination);o.start();o.stop(n+d)}
+// Todo el sonido pasa por aquí: sube fuerte y parejo para que en el live no llegue bajito, con un tope que evita que se distorsione.
+let bus=null;function salida(){if(bus?.context===ac)return bus;bus=ac.createGain();bus.gain.value=4;const c=ac.createDynamicsCompressor(),g=ac.createGain(),t=ac.createDynamicsCompressor(),f=ac.createGain();
+ c.threshold.value=-26;c.knee.value=8;c.ratio.value=5;c.attack.value=.004;c.release.value=.16;g.gain.value=2;t.threshold.value=-4;t.knee.value=0;t.ratio.value=20;t.attack.value=.001;t.release.value=.08;f.gain.value=.84;
+ bus.connect(c).connect(g).connect(t).connect(f).connect(ac.destination);return bus}
+function nota(f,d,t='square',v=.05,f2){if(!ac||mudo)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);v*=2.4;a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a).connect(salida());o.start();o.stop(n+d)}
 function son(k){({sube:()=>nota(420,.12,'triangle',.07,840),bien:()=>[523,659,784].forEach((f,i)=>setTimeout(nota,i*80,f,.18)),mal:()=>nota(260,.4,'sawtooth',.05,90),bocina:()=>{nota(330,.3,'square',.05);nota(415,.3,'square',.05)},choque:()=>{nota(160,.9,'sawtooth',.12,35);nota(900,.7,'triangle',.05,120)}})[k]()}
 
 /* ---------- Chofer animador: frases, subtítulo y voz ---------- */
@@ -472,7 +476,7 @@ function di(k,u=''){
  const op=hablar&&banda?TOMAS.filter(t=>t[0]===k):[];
  if(op.length){
   const t=pick(op.length>1?op.filter(t=>t!==ultToma):op);ultToma=t;callar();
-  const f=ac.createBufferSource(),v=ac.createGain();v.gain.value=1;f.buffer=banda;f.connect(v).connect(ac.destination);f.start(0,t[1],t[2]);sonando=f;
+  const f=ac.createBufferSource(),v=ac.createGain();v.gain.value=1;f.buffer=banda;f.connect(v).connect(salida());f.start(0,t[1],t[2]);sonando=f;
   dicho={s:t[3],t:0,d:t[2]+.25,p,u};return;
  }
  let l=FRASES[k].filter(x=>x!==ultima[k]);if(!l.length)l=FRASES[k];const s=(ultima[k]=pick(l)).replaceAll('{u}',u||'amigo');
